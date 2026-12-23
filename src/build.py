@@ -1,9 +1,9 @@
-"""Snitch Sans: compiles a PII tagger into OpenType GSUB lookups.
+"""PII Sans: compiles a PII tagger into OpenType GSUB lookups.
 
 Nothing here runs at display time. The output is a plain TTF/WOFF2 whose shaping
 rules do the work, in this order:
 
-  1. Character patterns   email, phone, IBAN, card, SSN ...  -> coloured glyphs
+  1. Character patterns   email, phone, IBAN, card, SSN ...  -> underlined glyphs
   2. Tokenise             every word/number/punctuation gets one zero-width MARK glyph
                           in front of it, whose identity is the token class
   3. Classify             lexicon + word shape + suffix ("-straße") choose the class
@@ -23,8 +23,8 @@ from rules import CLASSES, RULES
 
 ROOT = pathlib.Path(__file__).parent.parent
 CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier"}
-LIGHT = {"a": ("#FFE2B8", "#E07B00"), "p": ("#D9E4FF", "#2F5BEA"), "c": ("#CDF3DC", "#0B8F4D"), "i": ("#FFD5DC", "#D81E46")}
-DARK = {"a": ("#5A3600", "#FFA83D"), "p": ("#1C3478", "#86A6FF"), "c": ("#0A4A2B", "#4ADE8C"), "i": ("#6A1529", "#FF7F98")}
+LIGHT = {"a": "#E07B00", "p": "#2F5BEA", "c": "#0B8F4D", "i": "#D81E46"}
+DARK = {"a": "#FFA83D", "p": "#86A6FF", "c": "#4ADE8C", "i": "#FF7F98"}
 
 # ---------------------------------------------------------------- base font
 font = TTFont(ROOT / "src/Geist-Regular.ttf")
@@ -70,7 +70,7 @@ ALLHL = set().union(*HL.values())
 for k in CATS:
     for g in BASE: alias(f"{g}.{k}", g)
 for w in sorted({hmtx[g][0] for g in BASE}):
-    rect(f"_bg{w}", w, -235, 945, w, 60); rect(f"_ul{w}", w, -235, -170, w, 60); rect(f"_bar{w}", w, -170, 880, w, 25)
+    rect(f"_ul{w}", w, -215, -140, w, 40); rect(f"_bar{w}", w, -170, 880, w, 25)
 SUFM = ["_SUFS", "_SUFW", "_SUFN", "_SUFV"]; SIL = ["_SIL"]
 for c in CLASSES:
     for k in ["", *CATS]: add(f"_{c}{'.' + k if k else ''}", empty(), 0)
@@ -313,19 +313,19 @@ font["GDEF"] = gdef
 for lk in font["GPOS"].table.LookupList.Lookup: lk.LookupFlag = 8
 layers = {}
 for i, k in enumerate(CATS):
-    for b in BASE: w = hmtx[b][0]; layers[f"{b}.{k}"] = [(f"_bg{w}", 2 * i), (f"_ul{w}", 2 * i + 1), (b, 0xFFFF)]
+    for b in BASE: w = hmtx[b][0]; layers[f"{b}.{k}"] = [(f"_ul{w}", i), (b, 0xFFFF)]
 font["COLR"] = buildCOLR(layers, version=0)
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)) + (1.0,)
 from fontTools.colorLib.builder import ColorPaletteType as CT
-font["CPAL"] = buildCPAL([[rgb(c) for k in CATS for c in p[k]] for p in (LIGHT, DARK)], paletteTypes=[CT.USABLE_WITH_LIGHT_BACKGROUND, CT.USABLE_WITH_DARK_BACKGROUND])
+font["CPAL"] = buildCPAL([[rgb(p[k]) for k in CATS] for p in (LIGHT, DARK)], paletteTypes=[CT.USABLE_WITH_LIGHT_BACKGROUND, CT.USABLE_WITH_DARK_BACKGROUND])
 nm = font["name"]
 nm.names = [n for n in nm.names if n.nameID in (0, 13, 14)]
-for i, v in {1: "Snitch Sans", 2: "Regular", 3: "SnitchSans-Regular-1.0", 4: "Snitch Sans Regular", 5: "Version 1.000", 6: "SnitchSans-Regular", 10: "Highlights likely PII using only OpenType rules. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
+for i, v in {1: "PII Sans", 2: "Regular", 3: "PIISans-Regular-1.0", 4: "PII Sans Regular", 5: "Version 1.000", 6: "PIISans-Regular", 10: "Underlines likely PII using only OpenType rules. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
 font["post"].formatType = 3.0
 if "meta" in font: del font["meta"]
 (ROOT / "dist").mkdir(exist_ok=True)
-font.save(ROOT / "dist/SnitchSans-Regular.ttf")
-font.flavor = "woff2"; font.save(ROOT / "dist/SnitchSans-Regular.woff2")
+font.save(ROOT / "dist/PIISans-Regular.ttf")
+font.flavor = "woff2"; font.save(ROOT / "dist/PIISans-Regular.woff2")
 import json; (ROOT / "tests/glyphs.json").write_text(json.dumps({"order": order}))
 print(f"{len(order)} glyphs, {len(lookups)} lookups, {len(WORDS)} words, {nrules} context rules;",
-      *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted((ROOT / "dist").glob("SnitchSans*"))))
+      *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted((ROOT / "dist").glob("PIISans*"))))
