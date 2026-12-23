@@ -9,8 +9,8 @@ import collections, json, pathlib, re, sys, multiprocessing as mp
 import numpy as np
 ROOT = pathlib.Path(__file__).parent.parent; sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 W = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
-MAXLEAF, ADD, DROP = 900, .5, -1   # chosen on the dev split; DROP < 0: the student may only add names
-def load(half): return [json.loads(l) for i, l in enumerate(open(sys.argv[2])) if (i // 50) % 2 == half]
+MAXLEAF, ADD, DROP = 900, .5, .08   # chosen on the dev split: add a name at 50% and above, remove one at 8% and below
+def load(half): return [json.loads(l) for i, l in enumerate(open(sys.argv[2])) if (i // 50) % 2 == half] + ([json.loads(l) for f in sys.argv[3:] for l in open(f)] if half else [])
 def maj(t, a, b): return t[a:b].count("p") * 2 > b - a
 
 def words():
@@ -53,7 +53,7 @@ def words():
     print(collections.Counter(out.values())); 
     for b in "NMBFZ": print(b, " ".join([w for w in out if out[w] == b][:30]))
 
-CENTER = "CAP STOP INIT INITD FN FNA FNX FC SN SC CITY ACITY DIR CPRE CW CWX STNAME PART FUNC GS GSX GSN GSV STX TITLE DRX AVE LANE SFXW DOT".split()
+CENTER = "CAP STOP INIT INITD FN FNA FNX FC SN SC CITY ACITY DIR CPRE CW CWX STNAME PART FUNC GS GSX GSN GSV STX TITLE DRX AVE LANE SFXW DOT VCITY FN2 JAN CC NQ NW NK GSWN".split()
 def observe(row):
     """Token stream of a line as the font sees it: mark names, and the teacher's verdict per token."""
     from shape import glyphs
@@ -124,7 +124,7 @@ def compile_rules(add=ADD, drop=DROP):
         j = T["feature"][n]; k, st = K[j // ns], sets[j % ns]; cur = at.get(k, U)
         walk(T["left"][n], {**at, k: cur - st}); walk(T["right"][n], {**at, k: cur & st})
     walk(0, {0: frozenset(T["can"])})
-    (ROOT / "src/student.json").write_text(json.dumps({"tokens": names, "rules": rules})); print(len(rules), "rules", sum(r["on"] for r in rules), "add")
+    pathlib.Path(sys.argv[4] if sys.argv[1] == "compile" and len(sys.argv) > 4 else ROOT / "src/student.json").write_text(json.dumps({"tokens": names, "rules": rules})); print(len(rules), "rules", sum(r["on"] for r in rules), "add")
 if __name__ == "__main__":
     if sys.argv[1] == "compile": compile_rules(float(sys.argv[2]), float(sys.argv[3]))
     else: dict(words=words, tree=tree)[sys.argv[1]]()

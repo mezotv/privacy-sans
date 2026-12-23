@@ -1,10 +1,11 @@
 """Shapes text with HarfBuzz and reads back which characters the font painted."""
-import json, pathlib, sys
+import json, os, pathlib, sys
 import uharfbuzz as hb
 ROOT = pathlib.Path(__file__).parent.parent
-CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier"}
-_order = json.loads((ROOT / "tests/glyphs.json").read_text())["order"]
-_font = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "dist/PIISans-Regular.ttf"))))
+CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier", "d": "date", "s": "secret", "u": "url"}
+_dist = pathlib.Path(os.environ["DIST"]) if "DIST" in os.environ else None   # compare another build
+_order = json.loads((_dist / "glyphs.json" if _dist else ROOT / "tests/glyphs.json").read_text())["order"]
+_font = hb.Font(hb.Face(hb.Blob.from_file_path(str((_dist or ROOT / "dist") / "PIISans-Regular.ttf"))))
 def glyphs(text):
     b = hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(_font, b)
     return [(_order[i.codepoint], i.cluster, p.x_advance) for i, p in zip(b.glyph_infos, b.glyph_positions)]

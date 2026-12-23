@@ -1,8 +1,28 @@
 """Hand-written cases: exact spans the font must paint, and text it must leave alone."""
 import sys
 from shape import spans
-A, P, C, I = "address", "person", "contact", "identifier"
+A, P, C, I, D, S, U = "address", "person", "contact", "identifier", "date", "secret", "url"
 YES = [
+ # dates, secrets, URLs, account numbers
+ ("The meeting is on 2024-09-15.", [(D, "2024-09-15")]),
+ ("Delivery: September 15, 2024", [(D, "September 15, 2024")]),
+ ("at 2024-08-26T02:34:44Z", [(D, "2024-08-26T02:34:44Z")]),
+ ("am 24. Oktober 2025 um 18 Uhr", [(D, "24. Oktober 2025")]),
+ ("Password: Hope2025!", [(S, "Hope2025!")]),
+ ("Das Passwort lautet Sonne#77.", [(S, "Sonne#77")]),
+ ("export KEY=sk-abcdefghijklmnop1234", [(S, "sk-abcdefghijklmnop1234")]),
+ ("| **PIN** | 8876 |", [(S, "8876")]),
+ ("the cookie sid=ab12cd34; Path=/; HttpOnly", [(S, "sid=ab12cd34; Path=/; HttpOnly")]),
+ ("see https://example.com/a?b=1, ok", [(U, "https://example.com/a?b=1")]),
+ ("Visit www.example.de.", [(U, "www.example.de")]),
+ ("Customer ID: CUS092831.", [(I, "CUS092831")]),
+ ("| Employee ID      | 002318 |", [(I, "002318")]),
+ ("Your account number is C72365849 now", [(I, "C72365849")]),
+ ("Kundennummer: 4711-2205", [(I, "4711-2205")]),
+ ("license plate TR51 OXJ", [(I, "TR51 OXJ")]),
+ ("MAC 49:FD:EE:1A:3C:7B at 13:03:30", [(I, "49:FD:EE:1A:3C:7B")]),
+ ("Dear Raed Perryman,", [(P, "Raed Perryman")]),
+ ("First Name: Eliezer", [(P, "Eliezer")]),
  # company legal notices: small towns, a postcode line on its own, D- prefixes, short switchboards
  ("88499 Riedlingen", [(A, "88499 Riedlingen")]),
  ("Musterstraße 5, 88499 Riedlingen", [(A, "Musterstraße 5, 88499 Riedlingen")]),
@@ -86,7 +106,7 @@ YES = [
  # identifiers
  ("SSN 123-45-6789", [(I, "123-45-6789")]), ("NI: QQ 12 34 56 C", [(I, "QQ 12 34 56 C")]), ("DE89 3704 0044 0532 0130 00", [(I, "DE89 3704 0044 0532 0130 00")]),
  ("GB82WEST12345698765432", [(I, "GB82WEST12345698765432")]), ("card 4242 4242 4242 4242 ok", [(I, "4242 4242 4242 4242")]), ("Amex 3782 822463 10005", [(I, "3782 822463 10005")]),
- ("from 192.168.10.24", [(I, "192.168.10.24")]), ("DOB: 04/12/1988", [(I, "04/12/1988")]), ("geboren am 3. März 1990", [(I, "3. März 1990")]), ("born on March 5, 1990", [(I, "March 5, 1990")]),
+ ("from 192.168.10.24", [(I, "192.168.10.24")]), ("DOB: 04/12/1988", [(D, "04/12/1988")]), ("geboren am 3. März 1990", [(D, "3. März 1990")]), ("born on March 5, 1990", [(D, "March 5, 1990")]),
 ]
 NO = """Will you be there in May?
 The Supreme Court heard 9 cases in 2024.
@@ -95,7 +115,7 @@ In 2024 Berlin grew by 2 percent.
 We need 12 Google Drive licences.
 My M1 2GB laptop is slow.
 Spring 2024 was warm, String 5 broke.
-Version 1.2.3 shipped at 10:30 on 01.02.2024 10:30.
+Version 1.2.3 shipped at 10:30.
 The total was $1,234,567.89 in Q3.
 Order 000123 has 3 items.
 Am Montag 5 Termine, im Kapitel 3 und im Jahr 2024.
@@ -106,7 +126,7 @@ The street was quiet and the drive was long.
 Turn left at the next street.
 She said hope is a good thing, may it last.
 Chapter 12 covers street design.
-Ping @sam or see example.com/a@b
+Ping @sam about it
 On 5 May we met 20 people from Paris.
 Er hat 3 Kinder und 12 Bücher.
 Das kostet 1.299,00 Euro.
@@ -123,7 +143,15 @@ Growth was + 12 points in 2024.
 The 1000 US stores closed in Jan.
 Apple Inc. and Siemens AG agreed.
 Dogs, cats, One Direction and more.
-Riedlingen liegt an der Donau.""".splitlines()
+Riedlingen liegt an der Donau.
+Your password is required to continue.
+Never share your PIN with anyone.
+The token is valid for 24 hours.
+In 2024 we moved.
+See you in May.
+Product Name: Wireless Speaker
+Dear Customer,
+Please enter your account number below.""".splitlines()
 bad = 0
 for t, want in YES + [(t, []) for t in NO]:
     got = spans(t)

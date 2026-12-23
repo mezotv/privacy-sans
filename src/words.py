@@ -28,6 +28,12 @@ do does did can could should would shall must have has had near per into onto ov
 die das ein eine einer eines einem einen diese dieser dieses und oder aber mit ohne für bei nach aus ich du er sie es wir ihr mein meine sein seine
 ist sind war waren hat haben nicht kein keine auch nur noch schon sehr wie was wer wo wann warum ja nein jede jeder jedes welche
 et ou pour dans sur est sont y o con por para es son e per una uno un il gli""")
+# form labels: "Student Name: ...", "Author: ...", "Address: ..."
+both("NK", "name names"); put("DEAR", "Dear Hi Hello Hey Liebe Lieber Hallo"); put("DAY", "Mon Tue Wed Thu Fri")
+put("NN", "Product Company Brand Project Business Event File User Hospital School Organization Course Plan Chemical Trade Model Team Department Store Domain Host Server Property Policy Program Campaign Vendor Bank")
+put("NQ", "Full Middle Student Employee Patient Customer Client Guest Contact Applicant Member Recipient Sender Borrower Tenant Driver Owner Buyer Seller Instructor Teacher Parent Guardian Witness Beneficiary Cardholder Participant Vor- Nach-")
+put("NK", "Vorname Nachname Familienname Surname Name:"); put("NW", "Author Investigator Physician Signature Signed Attn Attention Sincerely Regards Doctor: Prepared Approved Reviewed Provider Supervisor Manager Nurse Technician Clinician Coordinator")
+put("ADK", "Address Adresse Anschrift")
 low("LOW", "hbf")
 
 put("AVE", "Avenue Ave Av Boulevard Blvd Bvd")
@@ -41,7 +47,7 @@ put("GSX", "Markt Graben Marktplatz Rathausplatz Kirchplatz Bahnhofplatz Domplat
 put("SFXW", """Drive Court Ct Park Way Place Pl Plaza Square Sq Hill Hills Close Green Gardens Garden Gdns Grove Row Walk Circle Cir Trail Trl Loop Gate Rise View Yard
 Wharf Bridge Heights Point Path Pike Run Pass Vale Mount Quay Parade Common Ridge Landing Crossing Bypass Quarter Approach Passage Wynd Steps Causeway Embankment Alley Marketplace Center Meadows Buildings Mansions Lawn Loan Homes Mall Circus Arcade Fields Entry Market Centre""")
 put("RSN", "Route")
-put("RS", """Rua Rue Calle Carrer Avenida Avda Paseo Passeig Plaça Ronda Rambla Travesía Camino Viale Piazza Piazzale Corso Largo Vicolo Lungotevere Quai Allée Impasse Chemin Cours
+put("RS", """Ulitsa Ulica Ul Jalan Rua Rue Calle Carrer Avenida Avda Paseo Passeig Plaça Ronda Rambla Travesía Camino Viale Piazza Piazzale Corso Largo Vicolo Lungotevere Quai Allée Impasse Chemin Cours
 Montée Faubourg Sentier Voie Strada Salita Borgo Galleria Carrera Glorieta Cuesta Clivo Cité Cour Parvis Porte Carrefour Piazzetta Gran""")
 put("VIA", "Via")
 low("RS", "cité cour passage place boulevard piazzetta rue calle carrer quai allée impasse chemin viale piazza")
@@ -92,7 +98,7 @@ for n in sorted(names, key=str.lower):
     elif l in amb_ok: put("FNA", [n])
     elif l in lowc: put("FC", [n])
     else: put("FN", [n]); strong_first.add(l)
-put("FN2", load("first_more"))
+put("FN", load("first_us")); put("FN2", load("first_more"))
 put("FNX", "Will Mark May Bill Grant Art")
 put("ACITY", load("city_at_ch") + ["Wien", "Zürich", "Genf", "Genève", "Bern"])
 big = {c.lower() for c in load("city_big")} - set("nice reading bath mobile orange essen enterprise independence".split())

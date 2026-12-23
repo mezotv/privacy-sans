@@ -11,7 +11,10 @@ rules do the work, in this order:
                           shaper skip all letters, so a rule spans words of any length
   5. Paint                letters copy the tag of their mark by becoming COLR glyphs
 """
-import itertools, json, os, pathlib, sys
+import os, sys
+if os.environ.get("PYTHONHASHSEED") != "0":   # set order decides how tables pack; pin it so builds are reproducible
+    os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})
+import itertools, json, os, pathlib, re, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables import otTables as ot
@@ -29,9 +32,10 @@ BUCKETS = set(LEARNED.values())
 used = {(c, LEARNED[w]) for (w, _), c in WORDS.items() if w in LEARNED} | {("CAP", b) for b in BUCKETS | set(ENDINGS.values()) - {"m"}} | {("LOW", b) for b in BUCKETS}
 VARIANTS = {c: [c] + sorted(f"{c}~{b}" for x, b in used if x == c) for c in BASIC}
 CLASSES = [v for c in BASIC for v in VARIANTS[c]]
-CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier"}
-LIGHT = {"a": "#E07B00", "p": "#2F5BEA", "c": "#0B8F4D", "i": "#D81E46"}
-DARK = {"a": "#FFA83D", "p": "#86A6FF", "c": "#4ADE8C", "i": "#FF7F98"}
+CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier", "d": "date", "s": "secret", "u": "url"}
+TAGS = "apcid"   # categories the token rules can assign; secrets and URLs are matched by character
+LIGHT = {"a": "#E07B00", "p": "#2F5BEA", "c": "#0B8F4D", "i": "#D81E46", "d": "#0E859E", "s": "#9333EA", "u": "#6B7280"}
+DARK = {"a": "#FFA83D", "p": "#86A6FF", "c": "#4ADE8C", "i": "#FF7F98", "d": "#4CC9E0", "s": "#C58BFF", "u": "#A9B0BD"}
 
 # ---------------------------------------------------------------- base font
 font = TTFont(ROOT / "src/Geist-Regular.ttf")
@@ -66,12 +70,21 @@ JOIN = GS("-–'’/.,:")
 for g in sorted(JOIN): alias(g + ".j", g)
 J = {g + ".j" for g in JOIN}
 APS = set()
-for g in sorted(GS("'’")): alias(g + ".s", g); APS.add(g + ".s")
+for g in sorted(GS("'’")): alias(g + ".ap", g); APS.add(g + ".ap")
 SEPS = GS(" -–/.()[]\u00a0")
 NP = 8
 P = [{f"{g}.p{n}" for g in D | SEPS | GS("+")} for n in range(NP + 1)]
 for n in range(NP + 1):
     for g in sorted(D | SEPS | GS("+")): alias(f"{g}.p{n}", g)
+E = GS("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") | L
+VIS = {cmap[c] for c in range(0x21, 0x7F)}
+# states: end of a secret / ID keyword, first character of its value
+KS, KI, KP, VS, VI, VP = "kS", "kI", "kP", "vS", "vI", "vP"
+LCH = GS(" \u00a0:=#*|`\"'([{,-<>_/") | GS("abcdefghijklmnopqrstuvwxyz")   # may stand between keyword and value
+for k_ in (KS, KI, KP):
+    for g in sorted(E | GS(".") | LCH): alias(f"{g}.{k_}", g)
+for k_ in (VS, VI, VP):
+    for g in sorted(VIS): alias(f"{g}.{k_}", g)
 HL = {k: {f"{g}.{k}" for g in BASE} for k in CATS}
 ALLHL = set().union(*HL.values())
 for k in CATS:
@@ -80,11 +93,11 @@ for w in sorted({hmtx[g][0] for g in BASE}):
     rect(f"_ul{w}", w, -215, -140, w, 40); rect(f"_bar{w}", w, -170, 880, w, 25)
 SUFM = ["_SUFS", "_SUFW", "_SUFN", "_SUFV", "_SUFF", "_SUFn", "_SUFz", "_SUFm"]; SIL = ["_SIL"]
 for c in CLASSES:
-    for k in ["", *CATS]: add(f"_{c}{'.' + k if k else ''}", empty(), 0)
+    for k in ["", *TAGS]: add(f"_{c}{'.' + k if k else ''}", empty(), 0)
 for m in SUFM + SIL: add(m, empty(), 0)
 EDGE = ["_BOS", "_EOS"]
 for m in EDGE: add(m, empty(), 0)
-LOUD = set(EDGE) | {f"_{c}{'.' + k if k else ''}" for c in CLASSES for k in ["", *CATS]}
+LOUD = set(EDGE) | {f"_{c}{'.' + k if k else ''}" for c in CLASSES for k in ["", *TAGS]}
 MARKS = LOUD | set(SUFM) | set(SIL)
 gid = {}
 
@@ -119,11 +132,97 @@ def reverse(inp, look, mapping):
 
 gid.update({g: i for i, g in enumerate(order)})
 src_of = lambda k: {**{g: f"{g}.{k}" for g in BASE}, **{fin(g): f"{g}.{k}" for g in W}, **{g + ".j": f"{g}.{k}" for g in JOIN},
-                    **{g + ".s": f"{g}.{k}" for g in GS("'’")}, **{f"{g}.p{n}": f"{g}.{k}" for n in range(NP + 1) for g in D | SEPS | GS("+")}}
+                    **{g + ".ap": f"{g}.{k}" for g in GS("'’")}, **{f"{g}.p{n}": f"{g}.{k}" for n in range(NP + 1) for g in D | SEPS | GS("+")},
+                    **{f"{g}.{v}": f"{g}.{k}" for g in VIS for v in (VS, VI, VP)}}
 PAINT = {k: single(src_of(k)) for k in CATS}
 
 # ---------------------------------------------------------------- 1. character patterns
-E = GS("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") | L
+anycase = lambda w: [GS(c.lower() + c.upper()) for c in w]
+CLOSE = GS(".,;:!?)]}*`'")
+def spread(k, body, final=CLOSE):
+    """Grow a painted run to the right over body; closing punctuation only joins when more follows."""
+    new(6, [ctx([HL[k]], [body - final], [], [(0, PAINT[k])]), *[ctx([HL[k]], [final], [final] * n + [body - final], [(0, PAINT[k])]) for n in (0, 1)]])
+# cookies: "name=value; Path=/"
+# URLs with a scheme or www.
+UCH = VIS - GS('"<>|`*\\')  | L
+new(6, [ctx([E], [E], [])] + [ctx([], [GS(w[0].lower() + w[0].upper())], anycase(w[1:]) + [E], [(0, PAINT["u"])]) for w in ("https://", "http://", "ftp://", "sftp://", "ssh://", "www.")])
+spread("u", UCH)
+
+# Secrets. Well-known key prefixes first, then "password: value" where the value has a digit or symbol.
+SCH = VIS - GS('"<>|`,')
+new(6, [ctx([SCH], [GS(";")], [GS(" ")] + [GS(x) for x in w], [(0, PAINT["s"])]) for w in ("Path=", "HttpOnly", "Secure;", "Expires=", "Max-Age=", "Domain=", "SameSite=")])
+new(8, [reverse(SCH, [HL["s"]], src_of("s"))])
+new(6, [ctx([E | GS("-_/")], [E], [])] + [ctx([], [GS(w[0])], [GS(c) for c in w[1:]] + [E | GS("-_")] * n, [(0, PAINT["s"])]) for w, n in
+    [("sk-", 12), ("sk_", 10), ("pk_", 10), ("rk_", 10), ("ghp_", 12), ("gho_", 12), ("ghs_", 12), ("github_pat_", 8), ("glpat-", 8), ("xoxb-", 8), ("xoxp-", 8), ("AKIA", 12), ("AIza", 12), ("eyJ", 12), ("npm_", 12), ("hf_", 12), ("api_", 10), ("whsec_", 8)]])
+def keywords(words, state):
+    m = single({g: f"{g}.{state}" for g in E | GS(".")}); subs = [ctx([], [E], [E], [])]
+    for w in sorted(words, key=len, reverse=True):
+        q = [GS(" _-\u00a0") if c == " " else GS(c.lower() + c.upper()) for c in w]; b = q[-2::-1]
+        subs += [ctx(b + [E], [q[-1]], [], []), ctx(b, [q[-1]], [], [(0, m)])]
+    new(6, subs)
+JOINW = "user guest patient customer employee member client account associated will can now here look looks this in used is of was as to be the would which such like following number value reads ist lautet for at with your my his her their a an set and has been not yet known listed issued id no numbers".split()
+def values(state, start, body):
+    """Carry the keyword state across "is", ":", "** |" and so on until a value starts."""
+    K_ = {f"{g}.{state}" for g in E | GS(".")}; lk = lambda st: {f"{g}.{state}" for g in st & LCH}
+    let = GS("abcdefghijklmnopqrstuvwxyz"); punct_ = LCH - let; go = single({g: f"{g}.{state}" for g in LCH}); v = single({g: f"{g}.{start}" for g in VIS})
+    subs = [ctx([K_ | lk(LCH)], [punct_], [], [(0, go)])]
+    subs += [ctx([lk(punct_)], [GS(w[0])], [GS(c) for c in w[1:]] + [LCH - let], [(0, go)]) for w in sorted(JOINW, key=len, reverse=True)]
+    subs += [ctx([lk(let), lk(let | punct_)], [let], [], [(0, go)]), ctx([lk(punct_)], [body], [], [(0, v)])]
+    new(6, subs)
+    single({f"{g}.{state}": g for g in E | GS(".") | LCH}, "calt")
+SECRET = """passwords|pins|cookies|session cookie|password|passwd|passphrase|passcode|pass code|pwd|pin|pin code|api key|apikey|api token|access token|auth token|bearer|secret|secret key|client secret|private key|access key|token|cvv|cvc|cvv code|security code|otp|cookie|passwort|kennwort|zugangscode|geheimzahl|tan|temporary password|verification code|confirmation code|access code"""
+keywords(SECRET.split("|"), KS); values(KS, VS, E | GS("!@$%^&~+"))
+v_ = {f"{g}.vS" for g in VIS}; strong = D | (SCH & GS("!@#$%^&=~+?")) ; notyet = SCH - strong
+new(6, [ctx([], [{f"{g}.vS" for g in strong}], [SCH, SCH], [(0, PAINT["s"])])] + [ctx([], [v_], [notyet] * n + [strong] + [SCH] * max(0, 1 - n), [(0, PAINT["s"])]) for n in range(0, 24)])
+new(6, [ctx([], [{f"{g}.vS" for g in VIS}], [], [(0, single({f"{g}.vS": g for g in VIS}))])])
+new(6, [ctx([HL["s"]], [SCH - CLOSE], [], [(0, PAINT["s"])]), ctx([HL["s"]], [GS("!?")], [], [(0, PAINT["s"])]), *[ctx([HL["s"]], [CLOSE], [CLOSE] * n + [SCH - CLOSE], [(0, PAINT["s"])]) for n in (0, 1)],
+        # cookie attributes
+        ctx([HL["s"]], [GS(",")], [GS(" "), D, D, GS(" "), UP, LO, LO, GS(" "), D, D, D, D], [(0, PAINT["s"])]),
+        *[ctx([{f"{g}.s" for g in p_}], [GS(q_)], z_, [(0, PAINT["s"])]) for p_, q_, z_ in ((GS(","), " ", [D, D, GS(" "), UP, LO, LO]), (D, " ", [UP, LO, LO, GS(" "), D, D, D, D]), (LO, " ", [D, D, D, D, GS(" "), D, D, GS(":")]), (D, " ", [D, D, GS(":"), D, D, GS(":")]), (D, " ", [GS("G"), GS("M"), GS("T")]))],
+        *[c for w in ("Path", "Http", "Secu", "Same", "Expi", "Max-", "Doma") for c in (ctx([HL["s"]], [GS(";")], [GS(" ")] + [GS(x) | {G(x) + ".s"} for x in w], [(0, PAINT["s"])]), ctx([{G(";") + ".s"}], [GS(" ")], [GS(x) | {G(x) + ".s"} for x in w], [(0, PAINT["s"])]))]])
+
+# Identifiers named by a keyword: "Account number: C92861457"
+IDS = [f"{a} {b}" for a in "account|customer|client|employee|staff|member|membership|patient|record|medical record|routing|policy|beneficiary|license|licence|certificate|passport|tax|card|case|order|transaction|reference|tracking|claim|user|device|vehicle|badge|student|driver|insurance|invoice|unique|biometric|registration|plate|identification|identity".split("|") for b in "number|no|no.|id|identifier|id number".split("|")]
+IDS += "mrn|vin|ssn|ein|tin|itin|iban|bic|swift|swift code|swift bic|bic code|license plate|licence plate|plate|routing|social security number|credit card|debit card|credit debit card|imei|kundennummer|kontonummer|steuernummer|steuer id|ust id|ust idnr.|ust idnr|personalnummer|ausweisnummer|versicherungsnummer|rechnungsnummer|bestellnummer|vertragsnummer|mitgliedsnummer|sozialversicherungsnummer|kennzeichen|vat id|vat number".split("|")
+ICH = GS("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_/"); IST = ICH - GS("-_/")
+
+PLATE = "license plate|licence plate|plate number|license plate number|licence plate number|number plate|registration plate|plate|kennzeichen|beneficiary number|credit card|debit card|credit debit card|credit card number|card number|debit card number".split("|")
+IDS = [w for w in IDS if w not in PLATE]
+w_ = {f"{g}.vI" for g in VIS}; wd = {f"{g}.vI" for g in D}
+keywords(PLATE, KP); values(KP, VP, IST); XS = AUP | D; vp = {f"{g}.vP" for g in VIS}; vpx = {f"{g}.vP" for g in XS}
+keywords(IDS, KI); values(KI, VI, IST)
+YMD = [D, D, D, GS("-/"), D, D, GS("-/")]; hyph = GS("-")
+PL = [[a, b, c] for a in range(1, 5) for b in range(1, 5) for c in (3, 2, 1, 0)]
+new(6, [ctx([], [vpx], [XS] * (a - 1) + [GS(" \u00a0")] + [XS] * b + ([GS(" \u00a0")] + [XS] * c if c else []) + [end], [(i, PAINT["i"]) for i in range(1)]) for a, b, c in PL for end in [set(BASE) - W]]
+    + [ctx([], [vpx], [XS] * (a - 1) + [GS(" \u00a0")] + [XS] * b + ([GS(" \u00a0")] + [XS] * c if c else []), [(0, PAINT["i"])]) for a, b, c in ((3, 3, 0), (3, 4, 0), (4, 3, 0), (2, 2, 3), (3, 2, 2), (3, 3, 3), (4, 4, 0))]
+    + [ctx([{f"{g}.i" for g in XS}], [GS(" \u00a0")], [XS] * 2, [(0, PAINT["i"])])]
+    + [ctx([{f"{g}.i" for g in XS}], [GS(" \u00a0")], [XS] + [set(BASE) - W], [(0, PAINT["i"])])]
+    + [ctx([{f"{g}.i" for g in GS(" \u00a0") | XS}], [XS], [], [(0, PAINT["i"])])]
+    + [ctx([], [vp], [], [(0, single({f"{g}.vP": f"{g}.vI" for g in VIS}))])])
+new(6, [ctx([], [wd], [D, D, D, hyph, D, D, hyph, D, D, D], [(0, PAINT["i"])]), ctx([], [wd], YMD, []), ctx([], [wd], [D, D, hyph, D, D, D, hyph, D, D, D, D], []),   # dates and phone numbers
+        ctx([], [wd], [ICH] * 4, [(0, PAINT["i"])])] + [ctx([], [w_], [ICH] * n + [D] + [ICH] * max(0, 3 - n), [(0, PAINT["i"])]) for n in range(0, 16)])
+new(6, [ctx([], [w_], [], [(0, single({f"{g}.vI": g for g in VIS}))])])
+new(6, [ctx([HL["i"]], [IST], [], [(0, PAINT["i"])]), ctx([HL["i"]], [GS("-_/")], [IST], [(0, PAINT["i"])])])
+
+# IDs that need no keyword: "BIO-5731629480", vehicle numbers
+new(6, [ctx([W | GS("-_/")], [W], [])] + [ctx([], [AUP], [AUP] * n + [hyph] + [D] * 6, [(0, PAINT["i"])]) for n in (1, 2, 3)] + [ctx([], [XS], [XS] * 12 + [D] * 4 + [e_], [(0, PAINT["i"])]) for e_ in [set(BASE) - W]] + [ctx([], [XS], [XS] * 17, []), ctx([], [XS], [XS] * 12 + [D] * 4, [(0, PAINT["i"])])])
+new(6, [ctx([HL["i"]], [IST], [], [(0, PAINT["i"])]), ctx([HL["i"]], [GS("-_/")], [IST], [(0, PAINT["i"])])])
+
+# IPv6 and MAC addresses: hex groups with at least three colons. UUIDs and long hashes.
+HEX = GS("0123456789abcdefABCDEF"); CO = GS(":")
+new(6, [ctx([HEX], [CO], [HEX] * a + [CO] + [HEX] * b + [CO], [(0, PAINT["i"])]) for a in range(1, 5) for b in range(0, 5)] + [ctx([HEX], [CO], [CO] + [HEX] * b + [CO], [(0, PAINT["i"])]) for b in range(1, 5)])
+new(6, [ctx([HL["i"]], [HEX], [], [(0, PAINT["i"])]), ctx([HL["i"]], [CO], [HEX | CO], [(0, PAINT["i"])])]); new(8, [reverse(HEX | CO, [{f"{g}.i" for g in HEX | CO}], src_of("i"))])
+new(6, [ctx([E], [E], []), ctx([], [HEX], [HEX] * 7 + [hyph] + [HEX] * 4 + [hyph] + [HEX] * 4 + [hyph], [(0, PAINT["i"])]), ctx([], [HEX], [HEX] * 31, [(0, PAINT["i"])])])
+new(6, [ctx([HL["i"]], [HEX], [], [(0, PAINT["i"])]), ctx([HL["i"]], [hyph], [HEX], [(0, PAINT["i"])])])
+
+# ISO timestamps; plain dates are tokens
+iso = [D] * 4 + [GS("-")] + [D] * 2 + [GS("-")] + [D] * 2 + [GS("T")] + [D] * 2 + [CO] + [D] * 2
+new(6, [ctx([E | GS("-")], [D], []), ctx([], iso, [], [(i, PAINT["d"]) for i in range(len(iso))])])
+sl_ = GS("/"); us = [D, D, sl_, D, D, sl_, D, D, D, D]
+new(6, [ctx([E | GS("/")], [D], []), ctx([], us + [GS("-–")] + us, [], [(i, PAINT["d"]) for i in range(21)]),
+        ctx([], [GS("12"), GS("90"), D, D, GS("01"), D, GS("0123"), D], [W], []), ctx([], [GS("12"), GS("90"), D, D, GS("01"), D, GS("0123"), D], [], [(i, PAINT["d"]) for i in range(8)])])
+new(6, [ctx([HL["d"]], [D | GS("Z")], [], [(0, PAINT["d"])]), ctx([HL["d"]], [GS(":.+-")], [D], [(0, PAINT["d"])])])
+
 el, dm = E | GS("._%+-"), E | GS(".-")
 new(6, [ctx([el], [GS("@")], [dm] * n + [GS(".")] + [L] * 2, [(0, PAINT["c"])]) for n in range(1, 31)])
 new(6, [ctx([HL["c"]], [E], [], [(0, PAINT["c"])]), ctx([HL["c"]], [GS(".-")], [E], [(0, PAINT["c"])])])
@@ -135,6 +234,10 @@ new(6, [ctx([el], [o_], at_[1:] + [E | GS("-")] * n + d + [L] * 2, [(0, PAINT["c
 new(6, [ctx([HL["c"]], [E | c_], [], [(0, PAINT["c"])]), ctx([HL["c"]], [GS(".-")], [E], [(0, PAINT["c"])]), ctx([HL["c"]], [o_], dot_[1:] + [L], [(0, PAINT["c"])]), ctx([HL["c"]], [o_], at_[1:], [(0, PAINT["c"])]),
         ctx([{g + ".c" for g in GS("tT")}, {g + ".c" for g in c_}], [GS(" ")], [E], [(0, PAINT["c"])])])
 new(8, [reverse(el, [HL["c"]], src_of("c"))])
+# bare domains
+lab = E | GS("-")
+new(6, [x for t in "com org net edu gov io ai app dev de ch uk eu info biz tv nl fr co".split() for x in (ctx([E], [GS(".")], [GS(c) for c in t] + [E | GS("-@")], []), ctx([E], [GS(".")], [GS(c) for c in t], [(0, PAINT["u"])]))])
+spread("u", UCH); new(8, [reverse(lab | GS("."), [HL["u"]], src_of("u"))])
 
 SP = GS(" -\u00a0"); PSEP = GS("-. \u00a0"); X = AUP | D
 def pats(k, seqs, guard, tail):
@@ -147,9 +250,9 @@ def pats(k, seqs, guard, tail):
 def spell(t):
     m = {"d": D, "A": AUP, "x": X, "_": SP, "-": GS("-–"), "~": PSEP, " ": GS(" \u00a0"), ".": GS("."), "(": GS("("), ")": GS(")"), "1": GS("1"), "3": GS("3"), "7": GS("47"), ":": GS(":"), "+": GS("+"), "/": GS("/"), "0": GS("0")}
     return [m[c] for c in t]
-iban = ["AAdd" + sep + (("xxxx" + sep) * n) + "x" * r for sep in (" ",) for n in range(7, 2, -1) for r in (4, 3, 2, 1)] + ["AAdd" + "x" * n for n in range(30, 10, -1)]
+iban = ["AAdd ddddd ddddd ddddddddddd dd", "AAdd ddddd ddddd xxxxxxxxxxx dd"] + ["AAdd" + sep + (("xxxx" + sep) * n) + "x" * r for sep in (" ",) for n in range(7, 2, -1) for r in (4, 3, 2, 1)] + ["AAdd" + "x" * n for n in range(30, 10, -1)]
 pats("i", map(spell, iban), W, W)
-pats("i", map(spell, ["dddd_dddd_dddd_dddd", "d" * 16, "37dd_dddddd_ddddd".replace("37dd", "37dd"), "37" + "d" * 13, "ddd-dd-dddd", "AA dd dd dd A", "AAddddddA"]), W, W)
+pats("i", map(spell, ["dddd_dddd_dddd_dddd", "d" * 16, "37dd_dddddd_ddddd".replace("37dd", "37dd"), "37" + "d" * 13, "ddd-dd-dddd", "AA dd dd dd A", "AAddddddA", "dddd_dddddd_dddd", "dddd_dddddd_ddddd"]), W, W)
 pats("i", [spell(".".join("d" * n for n in q)) for q in sorted(itertools.product((3, 2, 1), repeat=4), key=lambda q: -sum(q))], W, W)
 pats("c", map(spell, ["1~(ddd) ddd~dddd", "1~ddd~ddd~dddd", "+1~ddd~ddd~dddd", "+1~(ddd) ddd~dddd", "+1dddddddddd", "(ddd) ddd~dddd", "(ddd)ddd~dddd", "(ddd)~ddd~dddd", "ddd~ddd~dddd"]), W, W)
 
@@ -177,7 +280,7 @@ new(8, [reverse(allp, [pc], src_of("c"))])
 single({f"{g}.p{n}": g for n in range(NP + 1) for g in D | SEPS | GS("+")}, "calt")
 
 # ---------------------------------------------------------------- 2. tokens
-toj = single({g: g + ".j" for g in JOIN}); tos = single({g: g + ".s" for g in GS("'’")}); tofin = single({g: fin(g) for g in W})
+toj = single({g: g + ".j" for g in JOIN}); tos = single({g: g + ".ap" for g in GS("'’")}); tofin = single({g: fin(g) for g in W})
 ap = GS("'’")
 SPACE = GS(" \u00a0")
 new(6, [ctx([L], [ap], [GS("sS"), L], [(0, toj)]), ctx([L], [ap], [GS("sS")], [(0, tos)]), ctx([L], [ap], [L], [(0, toj)]), ctx([GS("s")], [ap], [SPACE, UP], [(0, tos)]),
@@ -254,16 +357,17 @@ notnum = [shape([D] * n + [GS(a), f_(GS(b))], "NX") for n in (1, 2, 3) for a, b 
 numl = [shape([D] * n + [f_(AUP | GS("abcdefghijklnopqrstuvwyz"))], "N3") for n in (1, 2, 3, 4)]
 rng = [shape([D] * a + [sl] + [D] * (b - 1) + [fD], "NR") for a in (1, 2, 3, 4) for b in (1, 2, 3, 4)] + [shape([D] * a + [sl] + [D] * b + [f_(GS("abcdeABCDE"))], "NR") for a in (1, 2, 3) for b in (1, 2, 3)]
 rng += [shape([D] * a + [{g + ".j" for g in GS("-–/")}, f_(UP)], "NR") for a in (1, 2, 3, 4)] + [shape([D] * a + sum([[{G("/") + ".j"}] + [D] * b for b in q[:-1]], []) + [{G("/") + ".j"}] + [D] * (q[-1] - 1) + [fD], "NR") for a in (1, 2, 3) for q in itertools.product((1, 2), repeat=2)]
+clock = [shape([D] * a + [{G(":") + ".j"}, D] + ([D, {G(":") + ".j"}, D] if b else []) + [fD], "TM") for a in (1, 2) for b in (0, 1)]
 zip9 = [shape([D] * 5 + [{G("-") + ".j"}] + [D] * 3 + [fD], "Z9")]
-dates = [shape([D] * a + [dts] + [D] * b + [dts] + [D] * c + [fD], "DATE") for a, b, c in itertools.product((1, 2), (1, 2), (1, 3))] + [shape([D] * 4 + [dts] + [D] * 2 + [dts, D, fD], "DATE")]
+dates = [shape([D] * a + [t] + [D] * b + [t] + [D] * c + [fD], "DATE") for a, b, c in itertools.product((1, 2), (1, 2), (1, 3)) for t in (dts if c == 3 or a == b == 2 else {g + ".j" for g in GS("/")},)] + [shape([D] * 4 + [dts] + [D] * 2 + [dts, D, fD], "DATE")]
 A_, I2 = AUP, AUP - GS("CIKMOV")
 inw = [D, I2, f_(I2)]
 outs = [[A_, D], [A_, D, D], [A_, A_, D], [A_, A_, D, D], [A_, D, A_], [A_, A_, D, A_]]
 post = [shape(q + inw, "PC") for q in outs] + [shape([A_, D, D, A_, D, D, fD], "PC")] + [shape(q[:-1] + [f_(q[-1])], "RK" if q == [A_, D, D] else "OUTX") for q in outs] + [shape(inw, "INW"), shape([D] * 4 + [A_, f_(A_)], "PC4")]
 post += [shape([D, A_, fD], "CAI")] + [shape([A_, *q[:-1], f_(q[-1])], "EIR") for q in itertools.product((D, A_), repeat=3) if D in q]
-new(6, [guard(), *notnum, *post, *ordn, *dates, *zip9, *rng, *year, *numl, *num])
+new(6, [guard(), *notnum, *post, *ordn, *dates, *clock, *zip9, *rng, *year, *numl, *num])
 DOTTED = ins("INIT"); apj = {g + ".j" for g in ap}
-new(6, [guard(), *[ctx([], [LO], [LO] * n + [apj, UP | f_(UP)], [(0, ins("CAP"))]) for n in range(4)], ctx([], [f_(UP)], [], [(0, DOTTED)]), shape([A_, f_(A_)], "CC"), ctx([], [UP], [], [(0, ins("CAP"))]), ctx([], [LO | f_(LO)], [], [(0, ins("LOW"))]), ctx([], [D | FIN], [], [(0, ins("NX"))])])
+new(6, [guard(), *[ctx([], [LO], [LO] * n + [apj, UP | f_(UP)], [(0, ins("CAP"))]) for n in range(4)], ctx([], [f_(UP)], [], [(0, DOTTED)]), shape([A_, f_(A_)], "CC"), *[shape([UP] * n + [D], "NX") for n in range(1, 7)], ctx([], [UP], [], [(0, ins("CAP"))]), ctx([], [LO | f_(LO)], [], [(0, ins("LOW"))]), ctx([], [D | FIN], [], [(0, ins("NX"))])])
 SPACE = GS(" \u00a0"); punct = set(BASE) - W - SPACE
 new(6, [ctx([INNER - W - FIN - J - APS], [punct], []), ctx([], [GS(",")], [], [(0, ins("COM"))]), ctx([], [GS(".")], [], [(0, ins("DOT"))]), ctx([], [GS("#")], [], [(0, ins("HASH"))]),
         ctx([], [punct], [], [(0, ins("BRK"))]), ctx([ALLHL | MARKS], [ALLHL], []), ctx([], [ALLHL], [], [(0, ins("BRK"))])])
@@ -293,7 +397,7 @@ new(6, [ctx([], [everything], [set(order)]), ctx([], [everything], [], [(0, pad(
 silent = single({"_DOT": "_SIL"}); initd = single({"_INIT": "_INITD"})
 new(6, [ctx([], [{"_INIT"}], [{"_DOT"}], [(0, initd)])], SKIPL, 0)
 new(6, [ctx([{"_" + v for c in "TITLE DRX STX SFX LSFX SFXW GS GSW CORP INITD AVE LANE GSN DIR UNIT RS POB CPRE".split() for v in VARIANTS[c]}], [{"_DOT"}], [], [(0, silent)])], SKIPL, 0)
-tag = {k: single({f"_{c}": f"_{c}.{k}" for c in CLASSES}) for k in CATS}
+tag = {k: single({f"_{c}": f"_{c}.{k}" for c in CLASSES}) for k in TAGS}
 tag["-"] = single({f"_{c}.p": f"_{c}" for c in CLASSES})
 def member(tok):
     out = set()
@@ -320,34 +424,40 @@ for group in RULES: context(group)
 # ---------------------------------------------------------------- 4b. distilled person tagger
 # A decision tree trained on OpenAI Privacy Filter labels (distill/). Each path from root to
 # leaf is one rule with a set of allowed tokens per position, so the conversion is exact.
-STUDENT = ROOT / "src/student.json"
+STUDENT = pathlib.Path(os.environ.get("STUDENT", ROOT / "src/student.json"))
 nstudent = 0
 if STUDENT.exists() and not os.environ.get("NO_STUDENT"):
     data = json.loads(STUDENT.read_text()); obs = data["tokens"]
     on, off = tag["p"], single({f"_{c}.p": f"_{c}" for c in CLASSES}); subs = []
     # classes added after training behave like the class their words had before
-    SAME = dict(VCITY="CAP", FN2="FN", JAN="MONTH", CORP="STOP", ONE="FUNC", GSWN="GSW", RSN="RS", AUS="CAP", CC="CAP", CAI="NX", RK="OUT", OUTX="OUT", EIR="CAP", DUB="CITY", ANL="FUNC")
+    SAME = dict(VCITY="CAP", FN2="FN", JAN="MONTH", CORP="STOP", ONE="FUNC", GSWN="GSW", RSN="RS", AUS="CAP", CC="CAP", CAI="NX", RK="OUT", OUTX="OUT", EIR="CAP", NK="CW", NQ="CW", NW="CW", NN="CW", DEAR="CW", TM="NX", ADK="CW", DUB="CITY", ANL="FUNC")
     alias_of = {}
+    trained = {re.split("[~.]", o)[0][1:] for o in obs}
     for m in LOUD - set(EDGE):
         c, _, cat = m[1:].partition("."); c, _, b = c.partition("~")
-        if c in SAME: alias_of.setdefault("_" + SAME[c] + (f"~{b}" if b else "") + (f".{cat}" if cat else ""), set()).add(m)
+        if c in SAME and c not in trained: alias_of.setdefault("_" + SAME[c] + (f"~{b}" if b else "") + (f".{cat}" if cat else ""), set()).add(m)
     widen = lambda ms: {x for m in ms for x in ({m} if m in LOUD else set()) | alias_of.get(m, set())}
     for r in data["rules"]:
         at = {int(k): widen(obs[i] for i in v) for k, v in r["at"].items()}
         full = lambda k: at.get(k, LOUD)
+        # titles stay with their name; "Mark" and "Will" need a surname, which the hand rules check
+        at[0] = {m for m in at.get(0, LOUD) if m[1:].split(".")[0].split("~")[0] not in (("FNX",) if r["on"] else ("DRX", "TITLE"))}
+        if not all(at.values()): continue
         lo, hi = min([0, *at]), max([0, *at])
         subs.append(ctx([full(k) for k in range(-1, lo - 1, -1)], [full(0)], [full(k) for k in range(1, hi + 1)], [(0, on if r["on"] else off)]))
     nstudent = len(subs); new(6, subs, SKIPL, 0)
-for group in LATE: context(group)
+if not os.environ.get("NO_STUDENT"):   # the tagger is trained on what comes before this
+    for group in LATE: context(group)
 
 # ---------------------------------------------------------------- 5. paint
-body = set(BASE) - SPACE | FIN | J | APS
-for k in CATS:
+body = set(BASE) - SPACE | FIN | J
+for k in TAGS:
+    body = body | APS if k != "p" else body - APS   # "St John's Road", but "Jane's" is only Jane
     mk = {f"_{c}.{k}" for c in CLASSES}
     new(6, [ctx([mk | HL[k]], [body], [], [(0, PAINT[k])]), ctx([HL[k]], [SPACE], [mk], [(0, PAINT[k])])], 0, None)
     # silent periods and suffix markers sit between letters; hop over them
     lookups[-1].LookupFlag = 0x10; lookups[-1].MarkFilteringSet = 0
-single({**{fin(g): g for g in W}, **{g + ".j": g for g in JOIN}, **{g + ".s": g for g in ap}}, "calt")
+single({**{fin(g): g for g in W}, **{g + ".j": g for g in JOIN}, **{g + ".ap": g for g in ap}}, "calt")
 bar = single({f"{g}.{k}": f"_bar{hmtx[g][0]}" for g in BASE for k in CATS}, "ss01")
 for i, k in enumerate(CATS): # ss02..ss05 turn single categories off
     single({f"{g}.{k}": g for g in BASE}, f"ss0{i + 2}")
@@ -385,9 +495,9 @@ nm.names = [n for n in nm.names if n.nameID in (0, 13, 14)]
 for i, v in {1: "PII Sans", 2: "Regular", 3: "PIISans-Regular-1.0", 4: "PII Sans Regular", 5: "Version 1.000", 6: "PIISans-Regular", 10: "Underlines likely PII using only OpenType rules. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
 font["post"].formatType = 3.0
 if "meta" in font: del font["meta"]
-(ROOT / "dist").mkdir(exist_ok=True)
-font.save(ROOT / "dist/PIISans-Regular.ttf")
-font.flavor = "woff2"; font.save(ROOT / "dist/PIISans-Regular.woff2")
-(ROOT / "tests/glyphs.json").write_text(json.dumps({"order": order}))
+OUT = pathlib.Path(os.environ.get("DIST", ROOT / "dist")); OUT.mkdir(exist_ok=True)
+font.save(OUT / "PIISans-Regular.ttf")
+font.flavor = "woff2"; font.save(OUT / "PIISans-Regular.woff2")
+(OUT / "glyphs.json" if "DIST" in os.environ else ROOT / "tests/glyphs.json").write_text(json.dumps({"order": order}))
 print(f"{len(order)} glyphs, {len(lookups)} lookups, {len(WORDS)} words, {nrules} context rules, {nstudent} distilled rules;",
-      *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted((ROOT / "dist").glob("PIISans*"))))
+      *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.glob("PIISans*"))))
