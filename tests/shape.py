@@ -1,0 +1,26 @@
+"""Shapes text with HarfBuzz and reads back which characters the font painted."""
+import json, pathlib, sys
+import uharfbuzz as hb
+ROOT = pathlib.Path(__file__).parent.parent
+CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier"}
+_order = json.loads((ROOT / "tests/glyphs.json").read_text())["order"]
+_font = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "dist/SnitchSans-Regular.ttf"))))
+def glyphs(text):
+    b = hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(_font, b)
+    return [(_order[i.codepoint], i.cluster, p.x_advance) for i, p in zip(b.glyph_infos, b.glyph_positions)]
+def tags(text):
+    out = ["-"] * len(text)
+    for g, c, _ in glyphs(text):
+        if not g.startswith("_") and g[-2:-1] == "." and g[-1] in CATS: out[c] = g[-1]
+    return "".join(out)
+def spans(text):
+    t, res, i = tags(text), [], 0
+    while i < len(t):
+        j = i
+        while j < len(t) and t[j] == t[i]: j += 1
+        if t[i] != "-": res.append((CATS[t[i]], text[i:j]))
+        i = j
+    return res
+def stream(text): return " ".join(g[1:] for g, _, _ in glyphs(text) if g.startswith("_"))
+if __name__ == "__main__":
+    for l in sys.argv[1:] or sys.stdin.read().splitlines(): print(l, "\n   ", spans(l), "\n   ", stream(l))

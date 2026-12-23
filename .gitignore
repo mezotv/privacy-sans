@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+.DS_Store
+tests/glyphs.json
+tests/data/ewt-*
+tests/data/de-prose.txt

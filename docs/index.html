@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snitch Sans, a font that spots PII</title>
+<style>
+@font-face { font-family: "Snitch Sans"; src: url("SnitchSans-Regular.woff2") format("woff2"); }
+:root { color-scheme: light dark; --bg: #fbfbfa; --fg: #18181b; --dim: #6b6b72; --line: #dddde0; --a:#E07B00; --p:#2F5BEA; --c:#0B8F4D; --i:#D81E46 }
+@media (prefers-color-scheme: dark) { :root { --bg: #131316; --fg: #ededf0; --dim: #9a9aa3; --line: #303036; --a:#FFA83D; --p:#86A6FF; --c:#4ADE8C; --i:#FF7F98 } textarea { font-palette: dark } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 "Snitch Sans", system-ui, sans-serif; font-feature-settings: "calt" 0 }
+main { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px }
+h1 { font-size: 24px; margin: 0; font-weight: 400 }
+p { margin: 4px 0 28px; color: var(--dim); max-width: 60ch }
+textarea { display: block; width: 100%; min-height: 380px; resize: vertical; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit;
+  font: 22px/1.65 "Snitch Sans", sans-serif; font-feature-settings: "calt" 1 }
+textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--p); outline-offset: 2px }
+textarea.nowrap { white-space: pre; overflow-x: auto }
+textarea.redact { font-feature-settings: "calt" 1, "ss01" 1 }
+.row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 0 0 14px; font-size: 15px }
+.row button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 7px; padding: 5px 12px; min-height: 36px; cursor: pointer }
+.row button:hover { border-color: var(--dim) }
+.row label { display: flex; gap: 7px; align-items: center; min-height: 36px; cursor: pointer }
+.key { margin: 14px 0 0; color: var(--dim) } .key span { border-bottom: 3px solid var(--k) }
+</style>
+<main>
+  <h1>Snitch Sans</h1>
+  <p>A font that highlights personal data as you type. The detection is all OpenType rules inside the font file. Nothing leaves this page, and copying gives you your original text.</p>
+  <div class="row">
+    <button data-s="en">English</button><button data-s="de">Deutsch</button><button data-s="eu">Rest of Europe</button><button data-s="no">Should stay clean</button><button data-s="">Clear</button>
+    <label><input type="checkbox" id="redact"> Black out instead</label>
+    <label><input type="checkbox" id="wrap" checked> Wrap lines</label>
+  </div>
+  <textarea id="t" spellcheck="false" autocomplete="off" autocorrect="off" aria-label="Type or paste text to test"></textarea>
+  <div class="row key"><span style="--k:var(--a)">Address</span><span style="--k:var(--p)">Person</span><span style="--k:var(--c)">Email, phone</span><span style="--k:var(--i)">ID, card, IBAN, IP, birth date</span></div>
+  <p style="margin-top:20px">Browsers hand the font one visual line at a time. If an address breaks across a wrap, the font can miss part of it. Turn off “Wrap lines” to test long text.</p>
+</main>
+<script>
+// Only fills in sample text and toggles a CSS class. No detection happens here.
+const S = {
+en: `Hi, this is John Smith.
+Please send it to 221B Baker Street, London NW1 6XE.
+My office: 1600 Pennsylvania Avenue NW, Washington, DC 20500
+Call (415) 555-0132 or mail jane.doe@example.com.
+SSN 123-45-6789, born on March 5, 1990.
+Will you be there in May?`,
+de: `Hallo, hier ist Frau Schmidt.
+Ich wohne in der Hauptstraße 12a, 10115 Berlin.
+Büro: Straße des 17. Juni 135, 10623 Berlin
+Tel. 030 12345678, IBAN DE89 3704 0044 0532 0130 00
+Geboren am 3. März 1990.
+Im Kapitel 3 geht es um das Jahr 2024.`,
+eu: `Kärntner Straße 21, 1010 Wien
+Bahnhofstrasse 45, 8001 Zürich
+12 rue de la Paix, 75002 Paris
+Calle de Alcalá 45, 28014 Madrid
+Via Roma 10, 20121 Milano
+Prinsengracht 263, 1016 GV Amsterdam`,
+no: `The Supreme Court heard 9 cases in 2024.
+I ran 5 miles down the road to the park.
+Mark this as done and grant access.
+Version 1.2.3 shipped at 10:30 for $1,234.50.
+Der Arbeitsplatz 5 ist frei.
+Grace period ends Monday.` }
+const t = document.getElementById("t"); t.value = S.en
+for (const b of document.querySelectorAll("[data-s]")) b.onclick = () => { t.value = S[b.dataset.s] ?? ""; t.focus() }
+document.getElementById("redact").onchange = e => t.classList.toggle("redact", e.target.checked)
+document.getElementById("wrap").onchange = e => t.classList.toggle("nowrap", !e.target.checked)
+</script>
+</html>

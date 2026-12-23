@@ -1,0 +1,100 @@
+"""Hand-written cases: exact spans the font must paint, and text it must leave alone."""
+import sys
+from shape import spans
+A, P, C, I = "address", "person", "contact", "identifier"
+YES = [
+ # Germany, Austria, Switzerland
+ ("Ich wohne in der Hauptstraße 12a, 10115 Berlin.", [(A, "Hauptstraße 12a, 10115 Berlin")]),
+ ("Unter den Linden 77, 10117 Berlin", [(A, "Unter den Linden 77, 10117 Berlin")]),
+ ("Karl-Marx-Allee 34 ist gesperrt", [(A, "Karl-Marx-Allee 34")]),
+ ("Straße des 17. Juni 135, 10623 Berlin", [(A, "Straße des 17. Juni 135, 10623 Berlin")]),
+ ("Am Markt 5, 28195 Bremen", [(A, "Am Markt 5, 28195 Bremen")]),
+ ("An der Alster 42", [(A, "An der Alster 42")]),
+ ("Berliner Str. 8, 60311 Frankfurt am Main", [(A, "Berliner Str. 8, 60311 Frankfurt am Main")]),
+ ("Goethestr. 3-5", [(A, "Goethestr. 3-5")]),
+ ("bin gerade in der hauptstraße 5", [(A, "hauptstraße 5")]),
+ ("GOETHESTRASSE 7, 80336 MÜNCHEN", [(A, "GOETHESTRASSE 7, 80336 MÜNCHEN")]),
+ ("Kärntner Straße 21, 1010 Wien", [(A, "Kärntner Straße 21, 1010 Wien")]),
+ ("Bahnhofstrasse 45, 8001 Zürich", [(A, "Bahnhofstrasse 45, 8001 Zürich")]),
+ ("Postfach 1234", [(A, "Postfach 1234")]),
+ ("80331 München", [(A, "80331 München")]),
+ ("Herr Dr. Müller wohnt am Lindenweg 4.", [(P, "Herr Dr. Müller"), (A, "Lindenweg 4")]),
+ # UK
+ ("10 Downing Street, London SW1A 2AA", [(A, "10 Downing Street, London SW1A 2AA")]),
+ ("221B Baker Street", [(A, "221B Baker Street")]),
+ ("Flat 3, 14 St John's Road, Bristol BS8 2EX", [(A, "Flat 3, 14 St John's Road, Bristol BS8 2EX")]),
+ ("5 The Drive, Hove", [(A, "5 The Drive, Hove")]),
+ ("They live on Abbey Road now", [(A, "Abbey Road")]),
+ ("12 High Street, Oxford OX1 4DB", [(A, "12 High Street, Oxford OX1 4DB")]),
+ ("my postcode is EC1A 1BB", [(A, "EC1A 1BB")]),
+ ("48 Tottenham Court Road", [(A, "48 Tottenham Court Road")]),
+ # US
+ ("1600 Pennsylvania Avenue NW, Washington, DC 20500", [(A, "1600 Pennsylvania Avenue NW, Washington, DC 20500")]),
+ ("350 5th Ave, New York, NY 10118", [(A, "350 5th Ave, New York, NY 10118")]),
+ ("123 N. Main St., Apt 4B, Springfield, IL 62704", [(A, "123 N. Main St., Apt 4B, Springfield, IL 62704")]),
+ ("1 Apple Park Way, Cupertino, CA 95014", [(A, "1 Apple Park Way, Cupertino, CA 95014")]),
+ ("P.O. Box 456, Austin, TX 78701-1234", [(A, "P.O. Box 456, Austin, TX 78701-1234")]),
+ ("742 Evergreen Terrace", [(A, "742 Evergreen Terrace")]),
+ ("im at 123 main st rn", [(A, "123 main st")]),
+ ("2200 Martin Luther King Jr. Blvd", [(A, "2200 Martin Luther King Jr. Blvd")]),
+ ("950 West Van Buren Street", [(A, "950 West Van Buren Street")]),
+ ("8 St Giles' Street", [(A, "8 St Giles' Street")]),
+ ("105 West First Street", [(A, "105 West First Street")]),
+ ("Große Bleichen 31, 20354 Hamburg", [(A, "Große Bleichen 31, 20354 Hamburg")]),
+ ("Kleine Alexanderstraße 2, 10178 Berlin", [(A, "Kleine Alexanderstraße 2, 10178 Berlin")]),
+ ("Bauerngasse 30, 90443 Nürnberg", [(A, "Bauerngasse 30, 90443 Nürnberg")]),
+ ("69117 Heidelberg", [(A, "69117 Heidelberg")]),
+ ("Lindenweg 3, 88316 Kleinhaslach", [(A, "Lindenweg 3, 88316 Kleinhaslach")]),
+ # elsewhere
+ ("12 rue de la Paix, 75002 Paris", [(A, "12 rue de la Paix, 75002 Paris")]),
+ ("Calle de Alcalá 45, 28014 Madrid", [(A, "Calle de Alcalá 45, 28014 Madrid")]),
+ ("Via Roma 10, 20121 Milano", [(A, "Via Roma 10, 20121 Milano")]),
+ ("Prinsengracht 263, 1016 GV Amsterdam", [(A, "Prinsengracht 263, 1016 GV Amsterdam")]),
+ # people
+ ("John Smith called", [(P, "John Smith")]),
+ ("ask Dr. Sarah O'Connor about it", [(P, "Dr. Sarah O'Connor")]),
+ ("Will Smith will call", [(P, "Will Smith")]),
+ ("Ludwig van Beethoven", [(P, "Ludwig van Beethoven")]),
+ ("Frau Schmidt ist da", [(P, "Frau Schmidt")]),
+ ("I saw Maria yesterday", [(P, "Maria")]),
+ ("Mary J. Watson", [(P, "Mary J. Watson")]),
+ # contact
+ ("write to jane.doe+x@mail.example.co.uk.", [(C, "jane.doe+x@mail.example.co.uk")]),
+ ("(415) 555-0132", [(C, "(415) 555-0132")]), ("call 415-555-0132!", [(C, "415-555-0132")]), ("+1 415 555 0132", [(C, "+1 415 555 0132")]),
+ ("+49 (0)30 1234 5678", [(C, "+49 (0)30 1234 5678")]), ("0171 / 123 45 67", [(C, "0171 / 123 45 67")]), ("Tel. 030 12345678", [(C, "030 12345678")]),
+ ("020 7946 0958", [(C, "020 7946 0958")]), ("07700 900123", [(C, "07700 900123")]), ("+33 6 12 34 56 78", [(C, "+33 6 12 34 56 78")]),
+ # identifiers
+ ("SSN 123-45-6789", [(I, "123-45-6789")]), ("NI: QQ 12 34 56 C", [(I, "QQ 12 34 56 C")]), ("DE89 3704 0044 0532 0130 00", [(I, "DE89 3704 0044 0532 0130 00")]),
+ ("GB82WEST12345698765432", [(I, "GB82WEST12345698765432")]), ("card 4242 4242 4242 4242 ok", [(I, "4242 4242 4242 4242")]), ("Amex 3782 822463 10005", [(I, "3782 822463 10005")]),
+ ("from 192.168.10.24", [(I, "192.168.10.24")]), ("DOB: 04/12/1988", [(I, "04/12/1988")]), ("geboren am 3. März 1990", [(I, "3. März 1990")]), ("born on March 5, 1990", [(I, "March 5, 1990")]),
+]
+NO = """Will you be there in May?
+The Supreme Court heard 9 cases in 2024.
+I ran 5 miles down the road to the park.
+In 2024 Berlin grew by 2 percent.
+We need 12 Google Drive licences.
+My M1 2GB laptop is slow.
+Spring 2024 was warm, String 5 broke.
+Version 1.2.3 shipped at 10:30 on 01.02.2024 10:30.
+The total was $1,234,567.89 in Q3.
+Order 000123 has 3 items.
+Am Montag 5 Termine, im Kapitel 3 und im Jahr 2024.
+Der Arbeitsplatz 5 ist frei.
+Mark this as done and grant access.
+Grace period ends Monday.
+The street was quiet and the drive was long.
+Turn left at the next street.
+She said hope is a good thing, may it last.
+Chapter 12 covers street design.
+Ping @sam or see example.com/a@b
+On 5 May we met 20 people from Paris.
+Er hat 3 Kinder und 12 Bücher.
+Das kostet 1.299,00 Euro.
+Engineering 101 and Digital 5 are courses.
+Quartal 3 lief gut, Hintergrund 2 nicht.
+We sold 1,234 units, up 12%.""".splitlines()
+bad = 0
+for t, want in YES + [(t, []) for t in NO]:
+    got = spans(t)
+    if got != want: bad += 1; print("FAIL", repr(t), "\n   want", want, "\n   got ", got)
+n = len(YES) + len(NO); print(f"{n - bad}/{n} cases pass"); sys.exit(bool(bad))
