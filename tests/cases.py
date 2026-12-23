@@ -3,6 +3,26 @@ import sys
 from shape import spans
 A, P, C, I = "address", "person", "contact", "identifier"
 YES = [
+ # company legal notices: small towns, a postcode line on its own, D- prefixes, short switchboards
+ ("88499 Riedlingen", [(A, "88499 Riedlingen")]),
+ ("Musterstraße 5, 88499 Riedlingen", [(A, "Musterstraße 5, 88499 Riedlingen")]),
+ ("Wir sitzen in 88499 Riedlingen, nahe Biberach.", [(A, "88499 Riedlingen")]),
+ ("88400 Biberach an der Riß", [(A, "88400 Biberach an der Riß")]),
+ ("Beispielweg 3, D-72393 Burladingen", [(A, "Beispielweg 3, D-72393 Burladingen")]),
+ ("Musterallee 78 - 84", [(A, "Musterallee 78 - 84")]),
+ ("Postfach 61 04 07", [(A, "Postfach 61 04 07")]),
+ ("Telefon: 040 1234-0", [(C, "040 1234-0")]),
+ ("Fax +49 (0) 7571 - 123 -166", [(C, "+49 (0) 7571 - 123 -166")]),
+ ("E-Mail: info(at)example.de", [(C, "info(at)example.de")]),
+ ("dpo[at]example[dot]com", [(C, "dpo[at]example[dot]com")]),
+ ("Dr. Hans-Christian von Beispiel", [(P, "Dr. Hans-Christian von Beispiel")]),
+ ("Otto Muster GmbH", []),
+ # Canada, Ireland, Australia, Netherlands
+ ("22 St. Clair Avenue East, Toronto, M4T 2S3", [(A, "22 St. Clair Avenue East, Toronto, M4T 2S3")]),
+ ("Dublin 4, D04 TR29", [(A, "Dublin 4, D04 TR29")]),
+ ("333 George Street, Sydney NSW 2000", [(A, "333 George Street, Sydney NSW 2000")]),
+ ("Groest 106, 1211 EE Hilversum", [(A, "Groest 106, 1211 EE Hilversum")]),
+ ("One Park Lane, Leeds, LS3 1EP", [(A, "One Park Lane, Leeds, LS3 1EP")]),
  # Germany, Austria, Switzerland
  ("Ich wohne in der Hauptstraße 12a, 10115 Berlin.", [(A, "Hauptstraße 12a, 10115 Berlin")]),
  ("Unter den Linden 77, 10117 Berlin", [(A, "Unter den Linden 77, 10117 Berlin")]),
@@ -92,7 +112,18 @@ Er hat 3 Kinder und 12 Bücher.
 Das kostet 1.299,00 Euro.
 Engineering 101 and Digital 5 are courses.
 Quartal 3 lief gut, Hintergrund 2 nicht.
-We sold 1,234 units, up 12%.""".splitlines()
+We sold 1,234 units, up 12%.
+10000 Schritte am Tag
+Die 25000 Euro kamen an.
+My Oura Ring says I slept well.
+Ask Claude or Alexa about it.
+Two weeks later the MP3 was gone.
+Track every Route Tracking session.
+Growth was + 12 points in 2024.
+The 1000 US stores closed in Jan.
+Apple Inc. and Siemens AG agreed.
+Dogs, cats, One Direction and more.
+Riedlingen liegt an der Donau.""".splitlines()
 bad = 0
 for t, want in YES + [(t, []) for t in NO]:
     got = spans(t)
