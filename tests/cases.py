@@ -1,6 +1,6 @@
 """Hand-written cases: exact spans the font must paint, and text it must leave alone."""
 import sys
-from shape import spans
+from shape import spans, tags, glyphs
 A, P, C, I, D, S, U = "address", "person", "contact", "identifier", "date", "secret", "url"
 YES = [
  # dates, secrets, URLs, account numbers
@@ -104,9 +104,45 @@ YES = [
  ("+49 (0)30 1234 5678", [(C, "+49 (0)30 1234 5678")]), ("0171 / 123 45 67", [(C, "0171 / 123 45 67")]), ("Tel. 030 12345678", [(C, "030 12345678")]),
  ("020 7946 0958", [(C, "020 7946 0958")]), ("07700 900123", [(C, "07700 900123")]), ("+33 6 12 34 56 78", [(C, "+33 6 12 34 56 78")]),
  # identifiers
- ("SSN 123-45-6789", [(I, "123-45-6789")]), ("NI: QQ 12 34 56 C", [(I, "QQ 12 34 56 C")]), ("DE89 3704 0044 0532 0130 00", [(I, "DE89 3704 0044 0532 0130 00")]),
+ ("SSN 123-45-6789", [(I, "123-45-6789")]),
+ ('SSN: 536 22 8145', [(I, '536 22 8145')]),
+ ('My social security number is 536 22 8145.', [(I, '536 22 8145')]),
+ ('SSN no. 536 22 8145', [(I, '536 22 8145')]), ('Account no.: 12345', [(I, '12345')]),
+ ('SSN: 536228145', [(I, '536228145')]),
+ ('**SSN:** 536 22 8145, born in Ohio', [(I, '536 22 8145')]),
+ ('SSN: ***-**-8145', [(I, '***-**-8145')]),
+ ('Applicant ***-**-8145 was approved', [(I, '***-**-8145')]),
+ ('SSN: XXX-XX-8145', [(I, 'XXX-XX-8145')]),
+ ('SSN •••-••-8145', [(I, '•••-••-8145')]),
+ ('SSN: *** ** 8145', [(I, '*** ** 8145')]),
+ ('SSN: *****8145', [(I, '*****8145')]),
+ ('last four of SSN: 8145', [(I, '8145')]),
+ ('The last 4 digits of your SSN are 8145.', [(I, '8145')]),
+ ('SSN ending in 8145', [(I, '8145')]),
+ ('SSN (last 4): 8145', [(I, '8145')]),
+ ('65 170839 J 003', [(I, '65 170839 J 003')]),
+ ('Sozialversicherungsnummer: 65 170839 J 003', [(I, '65 170839 J 003')]),
+ ('SV-Nummer: 65170839J003', [(I, '65170839J003')]),
+ ('SV-Nummer 65 170839 J 003', [(I, '65 170839 J 003')]),
+ ('SV-Nr.: 65170839J003', [(I, '65170839J003')]),
+ ('Meine SV-Nummer lautet 65 170839 J 003.', [(I, '65 170839 J 003')]),
+ ('Steuer-ID: 12 345 678 901', [(I, '12 345 678 901')]),
+ ('Steuer-ID 12345678901', [(I, '12345678901')]),
+ ('SVNR: 1237 010180', [(I, '1237 010180')]),
+ ("NI: QQ 12 34 56 C", [(I, "QQ 12 34 56 C")]), ("DE89 3704 0044 0532 0130 00", [(I, "DE89 3704 0044 0532 0130 00")]),
  ("GB82WEST12345698765432", [(I, "GB82WEST12345698765432")]), ("card 4242 4242 4242 4242 ok", [(I, "4242 4242 4242 4242")]), ("Amex 3782 822463 10005", [(I, "3782 822463 10005")]),
- ("from 192.168.10.24", [(I, "192.168.10.24")]), ("DOB: 04/12/1988", [(D, "04/12/1988")]), ("geboren am 3. März 1990", [(D, "3. März 1990")]), ("born on March 5, 1990", [(D, "March 5, 1990")]),
+ ("from 91.23.45.67", [(I, "91.23.45.67")]),
+ ("Login from 8.8.8.8 today", [(I, '8.8.8.8')]),
+ ("Login from 91.23.45.67 today", [(I, '91.23.45.67')]),
+ ("Login from 1.2.3.255 today", [(I, '1.2.3.255')]),
+ ("Login from 172.15.0.1 today", [(I, '172.15.0.1')]),
+ ("Login from 172.32.0.1 today", [(I, '172.32.0.1')]),
+ ("Login from 192.169.1.1 today", [(I, '192.169.1.1')]),
+ ("Login from 11.0.0.1 today", [(I, '11.0.0.1')]),
+ ("Login from 100.200.250.249 today", [(I, '100.200.250.249')]),
+ ("Server: 91.23.45.67:8080", [(I, "91.23.45.67")]),
+ ("2001:db8:85a3::8a2e:370:7334", [(I, "2001:db8:85a3::8a2e:370:7334")]),
+ ("DOB: 04/12/1988", [(D, "04/12/1988")]), ("geboren am 3. März 1990", [(D, "3. März 1990")]), ("born on March 5, 1990", [(D, "March 5, 1990")]),
 ]
 NO = """Will you be there in May?
 The Supreme Court heard 9 cases in 2024.
@@ -151,9 +187,53 @@ In 2024 we moved.
 See you in May.
 Product Name: Wireless Speaker
 Dear Customer,
-Please enter your account number below.""".splitlines()
+Please enter your account number below.
+536 22 8145
+We sold 536 22 8145 times.
+12 345 678 901
+The SSN rules changed in 2024.
+Your SSN in 2024
+Never share your SSN or the last four digits.
+SSN: ***-**-****
+Room XXX-XXX-12
+Rated ***** 2024 by guests
+Die SV-Nummer steht auf dem Ausweis.
+256.1.1.1
+1.2.3.256
+1.256.3.4
+999.999.999.999
+300.10.20.30
+01.02.03.04
+127.0.0.1
+127.0.0.1:3000
+0.0.0.0
+10.0.0.1
+192.168.1.1
+192.168.178.1
+IP address: 192.168.100.200
+172.16.0.1
+172.31.255.254
+169.254.10.20
+255.255.255.0
+localhost:3000
+http://localhost:3000/login
+http://127.0.0.1:8080
+http://192.168.1.1/admin
+::1
+fe80::1ff:fe23:4567:890a
+fd12:3456:789a:1::1
+version v1.2.3.4""".splitlines()
 bad = 0
 for t, want in YES + [(t, []) for t in NO]:
     got = spans(t)
     if got != want: bad += 1; print("FAIL", repr(t), "\n   want", want, "\n   got ", got)
+# PII Sans Redacted, and ss01 in the normal font, must cover exactly the underlined characters and nothing else
+for t in [t for t, _ in YES] + NO:
+    want = [i for i, k in enumerate(tags(t)) if k != "-"]
+    for red, feat in ((True, None), (False, {"ss01": True})):
+        got = [c for g, c, _ in glyphs(t, red, feat) if g.startswith("_bar")]
+        if got != want: bad += 1; print("FAIL bars", repr(t), red)
+for red in (True, False):   # switching dates off uncovers dates only
+    g_ = [c for g, c, _ in glyphs("SSN 123-45-6789 on 2024-09-15", red, {"ss01": True, "ss06": True}) if g.startswith("_bar")]
+    if g_ != list(range(4, 15)): bad += 1; print("FAIL ss06 with bars", red, g_)
 n = len(YES) + len(NO); print(f"{n - bad}/{n} cases pass"); sys.exit(bool(bad))

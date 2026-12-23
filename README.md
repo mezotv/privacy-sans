@@ -4,6 +4,11 @@ A font that underlines personal data as you type: addresses, names, emails, phon
 
 Inspired by [Geist Auto](https://geist-auto.sam.ink), [Slop Sans](https://x.com/michael_chomsky/status/2135554079753711864) and [Geist Mono Highlight](https://geist-mono-highlight.vercel.app). Letterforms are [Geist](https://github.com/vercel/geist-font).
 
+There are two fonts, both on the [releases page](https://github.com/mezotv/pii-sans/releases):
+
+- **PII Sans** underlines what it finds.
+- **PII Sans Redacted** covers it with solid bars.
+
 To try it, open `docs/index.html`.
 
 ```css
@@ -15,15 +20,17 @@ textarea { font-family: "PII Sans"; }
 | Feature | Effect |
 |---|---|
 | `calt` (on by default) | coloured underline |
-| `ss01` | solid bars instead of underlines |
+| `ss01` | solid bars instead of underlines (always on in PII Sans Redacted) |
 | `ss02` `ss03` `ss04` `ss05` | turn off addresses, people, contact, identifiers |
 | `ss06` `ss07` `ss08` | turn off dates, secrets, URLs |
 
-**`ss01` is not redaction.** The original text is still there and copies out unchanged.
+**The bars are not real redaction.** The original text is still there: it copies out unchanged, and switching to another font shows it. Even in a screenshot, each bar is as wide as the letters it covers, and anything the font misses stays readable. To share something safely, delete the text.
 
 ## How it works
 
 1. Fixed formats (email, phone, IBAN, card, SSN, IP, date, URL, known API key prefixes) are matched character by character. So are values after a keyword, such as `Password: Rainbow@2025` or `customer ID is CUS092831`.
+   - Social security numbers: `536-22-8145` and masked ones like `***-**-8145` anywhere; `536 22 8145`, `536228145` and "last four of SSN: 8145" only with the label. German `65 170839 J 003` anywhere, without spaces only after a label such as "SV-Nummer".
+   - IP addresses: only valid public ones. `256.1.1.1` stays clean, and so do localhost, private networks (`192.168.…`, `10.…`, `172.16–31.…`, `fe80:`, `fd…`), subnet masks, and URLs that point to them.
 2. Every word, number and punctuation mark gets an invisible zero-width glyph in front of it. Which glyph depends on what the token looks like: first name, city, street suffix, house number, postcode and so on. A 35,500-entry lexicon, word shapes and endings like `-straße` decide.
 3. About 2,800 context rules read only those invisible glyphs. OpenType lookup flags skip the letters, so `NUMBER WORD STREET` matches words of any length, including street names no list contains.
 4. Letters after a tagged marker switch to underlined versions of themselves.
@@ -59,20 +66,22 @@ Addresses were not distilled: on 250 streets each from the US, UK and Germany, P
 
 | | Found | Agreed |
 |---|--:|--:|
-| **Font, against the true labels** | **94.5%** | **97.9%** |
+| **Font, against the true labels** | **92.2%** | **97.9%** |
 | Privacy Filter, against the true labels | 77.1% | 94.9% |
-| Font, against Privacy Filter's answers | 87.1% | 76.9% |
+| Font, against Privacy Filter's answers | 86.5% | 78.2% |
 
 | Against the true labels | Font found | Font right colour | Privacy Filter found |
 |---|--:|--:|--:|
 | Email | 99% | 98% (with phone) | 97% |
 | Phone | 96% | | 78% |
-| Secret | 92% | 98% | 64% |
+| Secret | 93% | 98% | 64% |
 | Date | 96% | 99% | 87% |
 | Account, ID | 95% | 97% | 93% |
 | Address | 80% | 100% | 86% |
 | Person | 83% | 90% | 93% |
-| URL | 100% | 99% | 21% |
+| URL | 86% | 99% | 21% |
+
+Every URL the font missed points to a private IP address, which it leaves alone on purpose. Before that rule it found 94.5% overall and 100% of URLs.
 
 Privacy Filter is better on addresses and people here. City, state, postcode, country, time and user name are not scored, because the font and the data set treat them differently.
 
@@ -130,7 +139,7 @@ The key was corrected afterwards where a system had found something real that it
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python src/build.py
-.venv/bin/python tests/cases.py             # 151 hand-written cases
+.venv/bin/python tests/cases.py             # 221 hand-written cases, both fonts
 .venv/bin/python tests/fetch_data.py        # prose is not committed; slow, uses Overpass
 .venv/bin/python tests/evaluate.py final -v # or: dev, held
 .venv/bin/python tests/nemotron.py prep DIR # DIR holds train.parquet and test.parquet from nvidia/Nemotron-PII
