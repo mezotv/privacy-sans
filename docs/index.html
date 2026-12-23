@@ -2,18 +2,18 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PII Sans, a font that spots PII</title>
+<title>Privacy Sans, a font that spots PII</title>
 <style>
-@font-face { font-family: "PII Sans"; src: url("PIISans-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Privacy Sans"; src: url("PrivacySans-Regular.woff2") format("woff2"); }
 :root { color-scheme: light dark; --bg: #fbfbfa; --fg: #18181b; --dim: #6b6b72; --line: #dddde0; --a:#E07B00; --p:#2F5BEA; --c:#0B8F4D; --i:#D81E46; --d:#0E859E; --s:#9333EA; --u:#6B7280 }
 @media (prefers-color-scheme: dark) { :root { --bg: #131316; --fg: #ededf0; --dim: #9a9aa3; --line: #303036; --a:#FFA83D; --p:#86A6FF; --c:#4ADE8C; --i:#FF7F98; --d:#4CC9E0; --s:#C58BFF; --u:#A9B0BD } textarea { font-palette: dark } }
 * { box-sizing: border-box }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 "PII Sans", system-ui, sans-serif; font-feature-settings: "calt" 0 }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 "Privacy Sans", system-ui, sans-serif; font-feature-settings: "calt" 0 }
 main { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px }
 h1 { font-size: 24px; margin: 0; font-weight: 400 }
 p { margin: 4px 0 28px; color: var(--dim); max-width: 60ch }
 textarea { display: block; width: 100%; min-height: 380px; resize: vertical; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit;
-  font: 22px/1.65 "PII Sans", sans-serif; font-feature-settings: "calt" 1 }
+  font: 22px/1.65 "Privacy Sans", sans-serif; font-feature-settings: "calt" 1 }
 textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--p); outline-offset: 2px }
 textarea.nowrap { white-space: pre; overflow-x: auto }
 textarea.redact { font-feature-settings: "calt" 1, "ss01" 1 }
@@ -24,7 +24,7 @@ textarea.redact { font-feature-settings: "calt" 1, "ss01" 1 }
 .key { margin: 14px 0 0; color: var(--dim) } .key span { border-bottom: 3px solid var(--k) }
 </style>
 <main>
-  <h1>PII Sans</h1>
+  <h1>Privacy Sans</h1>
   <p>A font that underlines personal data as you type. The detection is all OpenType rules inside the font file. Nothing leaves this page, and copying gives you your original text.</p>
   <div class="row">
     <button data-s="en">English</button><button data-s="de">Deutsch</button><button data-s="eu">Rest of Europe</button><button data-s="acct">Account and secrets</button><button data-s="legal">Legal notice</button><button data-s="no">Should stay clean</button><button data-s="">Clear</button>

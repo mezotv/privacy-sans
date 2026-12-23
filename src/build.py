@@ -1,4 +1,4 @@
-"""PII Sans: compiles a PII tagger into OpenType GSUB lookups.
+"""Privacy Sans: compiles a PII tagger into OpenType GSUB lookups.
 
 Nothing here runs at display time. The output is a plain TTF/WOFF2 whose shaping
 rules do the work, in this order:
@@ -537,17 +537,18 @@ from fontTools.colorLib.builder import ColorPaletteType as CT
 font["CPAL"] = buildCPAL([[rgb(p[k]) for k in CATS] for p in (LIGHT, DARK)], paletteTypes=[CT.USABLE_WITH_LIGHT_BACKGROUND, CT.USABLE_WITH_DARK_BACKGROUND])
 nm = font["name"]
 nm.names = [n for n in nm.names if n.nameID in (0, 13, 14)]
-for i, v in {1: "PII Sans", 2: "Regular", 3: "PIISans-Regular-1.0", 4: "PII Sans Regular", 5: "Version 1.000", 6: "PIISans-Regular", 10: "Underlines likely PII using only OpenType rules. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
+for i, v in {1: "Privacy Sans", 2: "Regular", 3: "PrivacySans-Regular-1.1", 4: "Privacy Sans Regular", 5: "Version 1.100", 6: "PrivacySans-Regular", 10: "Underlines likely PII using only OpenType rules. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
 font["post"].formatType = 3.0
 if "meta" in font: del font["meta"]
 OUT = pathlib.Path(os.environ.get("DIST", ROOT / "dist")); OUT.mkdir(exist_ok=True)
+font["head"].fontRevision = 1.1
 def write(name):
     font.save(OUT / f"{name}.ttf"); f = TTFont(OUT / f"{name}.ttf"); f.flavor = "woff2"; f.save(OUT / f"{name}.woff2")
-write("PIISans-Regular")
-# PII Sans Redacted: the same rules, with the bars of ss01 always on
+write("PrivacySans-Regular")
+# Privacy Sans Redacted: the same rules, with the bars of ss01 always on
 calt = next(r.Feature for r in t.FeatureList.FeatureRecord if r.FeatureTag == "calt"); calt.LookupListIndex.append(bar); calt.LookupCount += 1
-for i, v in {1: "PII Sans Redacted", 3: "PIISansRedacted-Regular-1.0", 4: "PII Sans Redacted Regular", 6: "PIISansRedacted-Regular", 10: "Covers likely PII with bars using only OpenType rules. The text underneath is still there. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
-write("PIISansRedacted-Regular")
+for i, v in {1: "Privacy Sans Redacted", 3: "PrivacySansRedacted-Regular-1.1", 4: "Privacy Sans Redacted Regular", 6: "PrivacySansRedacted-Regular", 10: "Covers likely PII with bars using only OpenType rules. The text underneath is still there. Based on Geist."}.items(): nm.setName(v, i, 3, 1, 0x409)
+write("PrivacySansRedacted-Regular")
 (OUT / "glyphs.json" if "DIST" in os.environ else ROOT / "tests/glyphs.json").write_text(json.dumps({"order": order}))
 print(f"{len(order)} glyphs, {len(lookups)} lookups, {len(WORDS)} words, {nrules} context rules, {nstudent} distilled rules;",
-      *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.glob("PIISans*"))))
+      *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.glob("PrivacySans*"))))

@@ -227,7 +227,7 @@ bad = 0
 for t, want in YES + [(t, []) for t in NO]:
     got = spans(t)
     if got != want: bad += 1; print("FAIL", repr(t), "\n   want", want, "\n   got ", got)
-# PII Sans Redacted, and ss01 in the normal font, must cover exactly the underlined characters and nothing else
+# Privacy Sans Redacted, and ss01 in the normal font, must cover exactly the underlined characters and nothing else
 for t in [t for t, _ in YES] + NO:
     want = [i for i, k in enumerate(tags(t)) if k != "-"]
     for red, feat in ((True, None), (False, {"ss01": True})):

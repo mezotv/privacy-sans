@@ -1,26 +1,26 @@
-# PII Sans
+# Privacy Sans
 
-A font that underlines personal data as you type: addresses, names, emails, phone numbers, IDs, dates, secrets and URLs. No JavaScript, no model at runtime. All detection is OpenType substitution rules inside a 448 KB WOFF2.
+A font that underlines personal data as you type: addresses, names, emails, phone numbers, IDs, dates, secrets and URLs. No JavaScript, no model at runtime. All detection is OpenType substitution rules inside a 447 KB WOFF2.
 
 Inspired by [Geist Auto](https://geist-auto.sam.ink), [Slop Sans](https://x.com/michael_chomsky/status/2135554079753711864) and [Geist Mono Highlight](https://geist-mono-highlight.vercel.app). Letterforms are [Geist](https://github.com/vercel/geist-font).
 
 There are two fonts, both on the [releases page](https://github.com/mezotv/privacy-sans/releases):
 
-- **PII Sans** underlines what it finds.
-- **PII Sans Redacted** covers it with solid bars.
+- **Privacy Sans** underlines what it finds.
+- **Privacy Sans Redacted** covers it with solid bars.
 
 To try it, open `docs/index.html`.
 
 ```css
-@font-face { font-family: "PII Sans"; src: url("PIISans-Regular.woff2"); }
-textarea { font-family: "PII Sans"; }
+@font-face { font-family: "Privacy Sans"; src: url("PrivacySans-Regular.woff2"); }
+textarea { font-family: "Privacy Sans"; }
 @media (prefers-color-scheme: dark) { textarea { font-palette: dark; } }
 ```
 
 | Feature | Effect |
 |---|---|
 | `calt` (on by default) | coloured underline |
-| `ss01` | solid bars instead of underlines (always on in PII Sans Redacted) |
+| `ss01` | solid bars instead of underlines (always on in Privacy Sans Redacted) |
 | `ss02` `ss03` `ss04` `ss05` | turn off addresses, people, contact, identifiers |
 | `ss06` `ss07` `ss08` | turn off dates, secrets, URLs |
 
@@ -140,6 +140,7 @@ The key was corrected afterwards where a system had found something real that it
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python src/build.py
 .venv/bin/python tests/cases.py             # 221 hand-written cases, both fonts
+.venv/bin/python tests/coretext.py          # macOS only, needs hb-shape
 .venv/bin/python tests/fetch_data.py        # prose is not committed; slow, uses Overpass
 .venv/bin/python tests/evaluate.py final -v # or: dev, held
 .venv/bin/python tests/nemotron.py prep DIR # DIR holds train.parquet and test.parquet from nvidia/Nemotron-PII

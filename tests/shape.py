@@ -5,8 +5,8 @@ ROOT = pathlib.Path(__file__).parent.parent
 CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier", "d": "date", "s": "secret", "u": "url"}
 _dist = pathlib.Path(os.environ["DIST"]) if "DIST" in os.environ else None   # compare another build
 _order = json.loads((_dist / "glyphs.json" if _dist else ROOT / "tests/glyphs.json").read_text())["order"]
-_font = hb.Font(hb.Face(hb.Blob.from_file_path(str((_dist or ROOT / "dist") / "PIISans-Regular.ttf"))))
-_redacted = hb.Font(hb.Face(hb.Blob.from_file_path(str((_dist or ROOT / "dist") / "PIISansRedacted-Regular.ttf")))) if ((_dist or ROOT / "dist") / "PIISansRedacted-Regular.ttf").exists() else None
+_font = hb.Font(hb.Face(hb.Blob.from_file_path(str((_dist or ROOT / "dist") / "PrivacySans-Regular.ttf"))))
+_redacted = hb.Font(hb.Face(hb.Blob.from_file_path(str((_dist or ROOT / "dist") / "PrivacySansRedacted-Regular.ttf")))) if ((_dist or ROOT / "dist") / "PrivacySansRedacted-Regular.ttf").exists() else None
 def glyphs(text, redacted=False, features=None):
     b = hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(_redacted if redacted else _font, b, features)
     return [(_order[i.codepoint], i.cluster, p.x_advance) for i, p in zip(b.glyph_infos, b.glyph_positions)]
