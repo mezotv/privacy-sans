@@ -4,7 +4,7 @@ A font that underlines personal data as you type: addresses, names, emails, phon
 
 Inspired by [Geist Auto](https://geist-auto.sam.ink), [Slop Sans](https://x.com/michael_chomsky/status/2135554079753711864) and [Geist Mono Highlight](https://geist-mono-highlight.vercel.app). Letterforms are [Geist](https://github.com/vercel/geist-font).
 
-There are two fonts, both on the [releases page](https://github.com/mezotv/pii-sans/releases):
+There are two fonts, both on the [releases page](https://github.com/mezotv/privacy-sans/releases):
 
 - **PII Sans** underlines what it finds.
 - **PII Sans Redacted** covers it with solid bars.
