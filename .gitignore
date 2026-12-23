@@ -4,3 +4,7 @@ __pycache__/
 tests/glyphs.json
 tests/data/ewt-*
 tests/data/de-prose.txt
+distill/*.jsonl
+distill/en.json
+distill/de.json
+distill/tree.json

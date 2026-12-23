@@ -100,3 +100,11 @@ SUFFIXES = {w: "S" for w in "straße strasse str gasse allee chaussee".split()} 
 SUFFIXES |= {w: "W" for w in """weg platz ring ufer damm steig stieg pfad graben markt berg hof park tor brücke wall gürtel zeile garten feld kamp twiete kai promenade
 hof wiese winkel gäßchen fleet schanze teich kloster boulevard passage glacis mühle höfe höfen bleiche bleichen insel lände stätte rain gässchen gässli brook horst höhe terrassen weide stieg stiege bastei steg grube eck lauben winkl zeil leite halde ried brink stiegen steige allmend quai rank deich anger acker bach busch grund tal wald see""".split()}
 SUFFIXES |= {w: "V" for w in "plein kade dijk singel steeg burgwal plantsoen poort".split()}
+
+# word -> bucket learned from Privacy Filter labels (see distill/): N name, M maybe a name, Z not a name,
+# B usually right before a name, F usually right after one
+_f = LEX / "learned.txt"
+LEARNED = dict(l.split("\t") for l in _f.read_text(encoding="utf8").splitlines()) if _f.exists() else {}
+# word ending -> n name-like, z not name-like, m neither; for capitalised words that no list knows
+_f = LEX / "learned_endings.txt"
+ENDINGS = dict(l.split("\t") for l in _f.read_text(encoding="utf8").splitlines()) if _f.exists() else {}

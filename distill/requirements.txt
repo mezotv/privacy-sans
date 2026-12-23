@@ -1,0 +1,7 @@
+# only needed to retrain the name tagger
+torch
+transformers>=5.6
+pyarrow
+huggingface_hub
+scikit-learn
+scipy

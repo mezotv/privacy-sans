@@ -11,7 +11,7 @@ rules do the work, in this order:
                           shaper skip all letters, so a rule spans words of any length
   5. Paint                letters copy the tag of their mark by becoming COLR glyphs
 """
-import itertools, pathlib, sys
+import itertools, json, os, pathlib, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables import otTables as ot
@@ -21,7 +21,14 @@ from fontTools.colorLib.builder import buildCOLR, buildCPAL
 from words import WORDS, EXACT, SUFFIXES
 from rules import CLASSES, RULES
 
+from words import ENDINGS, LEARNED
 ROOT = pathlib.Path(__file__).parent.parent
+BASIC = CLASSES
+LOWER = "LOW FUNC PART CWX GADJ".split()
+BUCKETS = set(LEARNED.values())
+used = {(c, LEARNED[w]) for (w, _), c in WORDS.items() if w in LEARNED} | {("CAP", b) for b in BUCKETS | set(ENDINGS.values()) - {"m"}} | {("LOW", b) for b in BUCKETS}
+VARIANTS = {c: [c] + sorted(f"{c}~{b}" for x, b in used if x == c) for c in BASIC}
+CLASSES = [v for c in BASIC for v in VARIANTS[c]]
 CATS = {"a": "address", "p": "person", "c": "contact", "i": "identifier"}
 LIGHT = {"a": "#E07B00", "p": "#2F5BEA", "c": "#0B8F4D", "i": "#D81E46"}
 DARK = {"a": "#FFA83D", "p": "#86A6FF", "c": "#4ADE8C", "i": "#FF7F98"}
@@ -71,11 +78,13 @@ for k in CATS:
     for g in BASE: alias(f"{g}.{k}", g)
 for w in sorted({hmtx[g][0] for g in BASE}):
     rect(f"_ul{w}", w, -215, -140, w, 40); rect(f"_bar{w}", w, -170, 880, w, 25)
-SUFM = ["_SUFS", "_SUFW", "_SUFN", "_SUFV"]; SIL = ["_SIL"]
+SUFM = ["_SUFS", "_SUFW", "_SUFN", "_SUFV", "_SUFn", "_SUFz", "_SUFm"]; SIL = ["_SIL"]
 for c in CLASSES:
     for k in ["", *CATS]: add(f"_{c}{'.' + k if k else ''}", empty(), 0)
 for m in SUFM + SIL: add(m, empty(), 0)
-LOUD = {f"_{c}{'.' + k if k else ''}" for c in CLASSES for k in ["", *CATS]}
+EDGE = ["_BOS", "_EOS"]
+for m in EDGE: add(m, empty(), 0)
+LOUD = set(EDGE) | {f"_{c}{'.' + k if k else ''}" for c in CLASSES for k in ["", *CATS]}
 MARKS = LOUD | set(SUFM) | set(SIL)
 gid = {}
 
@@ -215,7 +224,10 @@ f_ = lambda st: {fin(g) for g in st}
 exact = [ctx([], [GS(w[0]) if len(w) > 1 else f_(GS(w))], [GS(c) for c in w[1:-1]] + ([f_(GS(w[-1]))] if len(w) > 1 else []), [(0, ins(c))]) for w, c in EXACT.items()]
 new(6, [guard(), *exact])
 capsw, anyw, seen = [], [], set()
-for (w, caps), c in WORDS.items():
+entries = {k: (f"{c}~{LEARNED[k[0]]}" if k[0] in LEARNED else c) for k, c in WORDS.items()}
+for w, b in LEARNED.items():
+    if (w, True) not in entries and (w, False) not in entries: entries[(w, True)] = f"CAP~{b}"; entries[(w, False)] = f"LOW~{b}"
+for (w, caps), c in entries.items():
     e = encode(w)
     if e and (tuple(e), caps) not in seen: seen.add((tuple(e), caps)); (capsw if caps else anyw).append((e, ins(c)))
 new(6, [guard(), ctx([], [f_(UP - GS("NSEW"))], [], [(0, ins("INIT"))]), *wordtables(capsw, True), *wordtables(anyw, False)])
@@ -248,19 +260,26 @@ sufm = {k: multiple({g: [m, g] for g in L | FIN}) for k, m in (("S", "_SUFS"), (
 new(6, [ctx([MARKS], [L], []), *wordtables([(encode(w), sufm[k]) for w, k in SUFFIXES.items()], False, back=L | {g + ".j" for g in GS("-–")})])
 SKIPL = 0x02 | 0x04
 capish = {"_" + c for c in "CAP CITY ACITY FN FNA FC SN SC CW LOW".split()}
-capt = capish - {"_LOW"}
-promote = {"_SUFS": ("_GS", capish), "_SUFW": ("_GSX", capt - {"_CITY", "_ACITY"}), "_SUFN": ("_GSN", capt), "_SUFV": ("_GSV", capt)}
+capish = {"_" + v for c in capish for v in VARIANTS[c[1:]]}
+capt = {c for c in capish if not c.startswith("_LOW")}
+promote = {"_SUFS": ("_GS", capish), "_SUFW": ("_GSX", {c for c in capt if "CITY" not in c}), "_SUFN": ("_GSN", capt), "_SUFV": ("_GSV", capt)}
 new(6, [ctx([], [src], [{suf}], [(0, single({c: dst for c in src}))]) for suf, (dst, src) in promote.items()], SKIPL)
+
+if ENDINGS:
+    endm = {k: multiple({g: [f"_SUF{k}", g] for g in L | FIN}) for k in "nzm"}
+    new(6, [ctx([MARKS], [L], []), *wordtables([(encode(w), endm[k]) for w, k in ENDINGS.items()], False, back=L | {g + ".j" for g in GS("-–'’")})])
+    # endings nest ("-ski" inside "-owski"); the first marker in the word is the longest match
+    new(6, [ctx([], [{"_CAP"}], [{f"_SUF{k}"}], [(0, single({"_CAP": f"_CAP~{k}"}))]) for k in "nz"], SKIPL)
 
 # ---------------------------------------------------------------- 4. tagging, over marks only
 marksets = [cov(LOUD)]
 silent = single({"_DOT": "_SIL"}); initd = single({"_INIT": "_INITD"})
 new(6, [ctx([], [{"_INIT"}], [{"_DOT"}], [(0, initd)])], SKIPL, 0)
-new(6, [ctx([{"_" + c for c in "TITLE DRX STX SFX LSFX SFXW GS GSW INITD AVE LANE GSN DIR UNIT RS POB CPRE".split()}], [{"_DOT"}], [], [(0, silent)])], SKIPL, 0)
+new(6, [ctx([{"_" + v for c in "TITLE DRX STX SFX LSFX SFXW GS GSW INITD AVE LANE GSN DIR UNIT RS POB CPRE".split() for v in VARIANTS[c]}], [{"_DOT"}], [], [(0, silent)])], SKIPL, 0)
 tag = {k: single({f"_{c}": f"_{c}.{k}" for c in CLASSES}) for k in CATS}
 def member(tok):
     out = set()
-    for t in tok.split("|"): out |= {f"_{c}.{t[1:]}" for c in CLASSES} if t[0] == "@" else {"_" + t}
+    for t in tok.split("|"): out |= {f"_{c}.{t[1:]}" for c in CLASSES} if t[0] == "@" else {"_" + v for v in VARIANTS[t]}
     return out
 def expand(items):
     opts = []
@@ -277,6 +296,25 @@ for group in RULES:
                     subs.append((len(q), ctx([member(t) for t in reversed(bk)], [member(t) for t in q], [member(t) for t in la], [(i, tag[k]) for i in range(len(q))] if k else [])))
     nrules += len(subs)
     new(6, [t for _, t in subs], SKIPL, 0)
+
+# ---------------------------------------------------------------- 4b. distilled person tagger
+# A decision tree trained on OpenAI Privacy Filter labels (distill/). Each path from root to
+# leaf is one rule with a set of allowed tokens per position, so the conversion is exact.
+STUDENT = ROOT / "src/student.json"
+nstudent = 0
+if STUDENT.exists() and not os.environ.get("NO_STUDENT"):
+    everything = set(order) - set(EDGE)
+    pad = lambda f: multiple({g: f(g) for g in everything})
+    new(6, [ctx([set(order)], [everything], []), ctx([], [everything], [], [(0, pad(lambda g: ["_BOS"] * 3 + [g]))])])
+    new(6, [ctx([], [everything], [set(order)]), ctx([], [everything], [], [(0, pad(lambda g: [g] + ["_EOS"] * 3))])])
+    data = json.loads(STUDENT.read_text()); obs = data["tokens"]
+    on, off = tag["p"], single({f"_{c}.p": f"_{c}" for c in CLASSES}); subs = []
+    for r in data["rules"]:
+        at = {int(k): {obs[i] for i in v} for k, v in r["at"].items()}
+        full = lambda k: at.get(k, LOUD)
+        lo, hi = min([0, *at]), max([0, *at])
+        subs.append(ctx([full(k) for k in range(-1, lo - 1, -1)], [full(0)], [full(k) for k in range(1, hi + 1)], [(0, on if r["on"] else off)]))
+    nstudent = len(subs); new(6, subs, SKIPL, 0)
 
 # ---------------------------------------------------------------- 5. paint
 body = set(BASE) - SPACE | FIN | J | APS
@@ -326,6 +364,6 @@ if "meta" in font: del font["meta"]
 (ROOT / "dist").mkdir(exist_ok=True)
 font.save(ROOT / "dist/PIISans-Regular.ttf")
 font.flavor = "woff2"; font.save(ROOT / "dist/PIISans-Regular.woff2")
-import json; (ROOT / "tests/glyphs.json").write_text(json.dumps({"order": order}))
-print(f"{len(order)} glyphs, {len(lookups)} lookups, {len(WORDS)} words, {nrules} context rules;",
+(ROOT / "tests/glyphs.json").write_text(json.dumps({"order": order}))
+print(f"{len(order)} glyphs, {len(lookups)} lookups, {len(WORDS)} words, {nrules} context rules, {nstudent} distilled rules;",
       *(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted((ROOT / "dist").glob("PIISans*"))))
